@@ -373,7 +373,11 @@ window.VIDEOS = {
  "quadriceps-deitado": "Z9NPI_3HXUY",
  "couch-stretch-ativo": "M4JZeuhluo8",
  "elevacao-perna-ativa": "-ANDZTiMW0U",
- "straddle-ativo": "DCgNKOnJya0"
+ "straddle-ativo": "DCgNKOnJya0",
+ "ponte-gluteo-marcha": "RESEoAnLEmk",
+ "agachamento-cadeira": "5Wd4S29E-yE",
+ "prancha-lateral-joelhos": "IULHOjoxU0Y",
+ "remada-elastico-sentado": "PKZW3s3G_Y0"
 };
 window.VIDEO_TITLES = {
  "flexao-parede": "Flexão na parede! — Aurélio Alfieri",
@@ -749,7 +753,11 @@ window.VIDEO_TITLES = {
  "quadriceps-deitado": "Alongamento de quadríceps - Deitado de lado — Coury & Buehler Physical Therapy",
  "couch-stretch-ativo": "How to Stretch Your Quads Properly (Couch Stretch)  — Louis Johnson",
  "elevacao-perna-ativa": "Technique Tuesday - FMS Active Straight-Leg Raise Movement Pattern — Julie's Garage Gym",
- "straddle-ativo": "How To: Straddle Leg Lifts — Dani Winks Flexibility"
+ "straddle-ativo": "How To: Straddle Leg Lifts — Dani Winks Flexibility",
+ "ponte-gluteo-marcha": "Glute Bridge March — Exercise Library",
+ "agachamento-cadeira": "Squat to Chair (Bodyweight) — Exercise Library",
+ "prancha-lateral-joelhos": "Modified Side Plank Tutorial",
+ "remada-elastico-sentado": "Seated Rows with Resistance Bands"
 };
 window.VIDEO_WIDE['flexao-parede'] = 1;
 window.VIDEO_WIDE['barra-banco-assistida'] = 1;
