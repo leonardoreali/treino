@@ -106,7 +106,14 @@
     if (W.flexOverride.light) { const ro = W.flexOverride; W.flexOverride = null; MOB.pendingLight = ro;
       return U.modal('<h2>Sem liberação médica</h2><p>Você registrou <b>' + e(ro.clearance.join(', ')) + '</b> sem liberação médica. A rotina fica na versão leve: só movimentos fáceis e alongamentos suaves, cerca de 10 minutos, sem força em amplitude final.</p>' +
         '<p class="muted small">Pare se sentir dor no peito, falta de ar, tontura ou qualquer mal-estar. Converse com o médico antes de aumentar.</p><button class="btn block" data-a="mob-light-go">Fazer a versão leve</button><button class="btn ghosty block" data-a="modal-close">Agora não</button>'); }
-    U.closeModal(); A.start({ type: 'flex' });
+    MOB.preview();
   };
-  A['mob-light-go'] = () => { W.flexOverride = MOB.pendingLight; MOB.pendingLight = null; U.closeModal(); if (W.flexOverride) A.start({ type: 'flex' }); };
+  MOB.preview = () => {
+    const r = W.flexOverride; if (!r) return;
+    const rows = r.blocks.map(b => '<h3>' + U.esc(b.title) + '</h3><ul class="plain small">' + b.items.map(it => '<li><span class="ex-name" data-a="exercise" data-ex="' + U.esc(it.ex) + '">' + U.esc(S.ex(it.ex).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span> <button class="ghost" data-a="video" data-ex="' + U.esc(it.ex) + '">▶ vídeo</button></li>').join('') + '</ul>').join('');
+    U.modal('<h2>Confira a rotina antes de começar</h2><p class="muted small">' + U.esc(r.name) + '. Estes movimentos foram escolhidos para o foco e as limitações cadastradas.</p>' + rows +
+      '<button class="btn block" data-a="mob-confirm">Começar esta rotina</button><button class="btn ghosty block" data-a="modal-close">Voltar</button>');
+  };
+  A['mob-light-go'] = () => { W.flexOverride = MOB.pendingLight; MOB.pendingLight = null; U.closeModal(); if (W.flexOverride) MOB.preview(); };
+  A['mob-confirm'] = () => { U.closeModal(); A.start({ type: 'flex' }); };
 })();

@@ -52,31 +52,29 @@
         const key = (type === 'flex' ? 'f' : si) + '.' + bi + '.' + ii;
         if (it.text) return Object.assign(it, { key, checked: false });
         const ex = W.resolve(it, p.id, key), sets = deload && b.kind === 'forca' ? Math.ceil(it.sets / 2) : it.sets;
-        const o = Object.assign(it, { key, ex, sets, checked: false });
+        const o = Object.assign(it, { key, ex, sets, checked: false, autoVideo: b.kind === 'forca' });
         if (ph && ph.shift && b.kind === 'forca' && o.unit === 'reps' && S.ex(ex).w) { o.min = Math.max(3, o.min - ph.shift); o.max = Math.max(o.min + 1, o.max - ph.shift); }
         if (b.kind === 'forca') { const s = W.suggest(ex, o, gap); Object.assign(o, { vals: s.targets, hint: s.hint, up: s.up, done: Array(sets).fill(false), kgs: S.ex(ex).w ? Array(sets).fill(s.kg || '') : null }); }
         return o;
       });
       blocks.push(nb);
     });
-    // Garante uma volta à calma também em fichas antigas ou importadas sem bloco final.
-    if (type === 'session' && !blocks.some(b => b.kind === 'check' && /alongamento|flexibilidade|volta à calma/i.test(b.title || ''))) {
-      const fallback = JSON.parse(JSON.stringify(FLEX_PADRAO));
-      fallback.title = 'Volta à calma: alongamento';
-      fallback.note = 'Faça os alongamentos depois dos exercícios. Pare se sentir dor.';
-      fallback.items = fallback.items.slice(0, 4);
-      fallback.items.forEach((it, i) => Object.assign(it, { key: 'cooldown.' + i, checked: false }));
-      blocks.push(fallback);
-    }
     S.current = { type, programId: p.id, round, sessionIdx: si, name: src.name, startedAt: Date.now(), date: S.today(), blocks, deload, phase: ph ? ph.label : '' };
     if (type === 'session' && S.cfg.focus !== false) S.current.focus = { idx: 0 };
     S.saveCurrent();
   };
 
   const findItem = key => { for (const b of S.current.blocks) for (const it of b.items) if (it.key === key) return it; };
-  const rerender = () => { S.saveCurrent(); if (location.hash === '#treino') APP.render(); };
+  const rerender = () => {
+    const live = U.$('#view [data-work-video] iframe'), ex = live && live.closest('[data-work-video]').dataset.workVideo;
+    S.saveCurrent();
+    if (location.hash === '#treino') {
+      APP.render();
+      if (live && ex) { const slot = U.$('#view [data-work-video="' + ex + '"] iframe'); if (slot) slot.replaceWith(live); }
+    }
+  };
 
-  function itemForca(it) {
+  function itemForca(it, active) {
     const ex = S.ex(it.ex), restTxt = it.rest ? ' · descanso ' + U.fmtSec(it.rest) : '';
     const next = it.up ? (it.skill && S.skill(it.skill).steps[S.skillStep(it.skill)].ex === it.ex && S.skillStep(it.skill) < S.skill(it.skill).steps.length - 1
       ? S.skill(it.skill).steps[S.skillStep(it.skill) + 1].ex : NEXT_VARIATION[it.ex]) : null;
@@ -85,6 +83,7 @@
       '<div class="grow"><div class="ex-name" data-a="exercise" data-ex="' + e(it.ex) + '">' + e(ex.name) + '</div>' +
       '<div class="muted small">' + U.fmtRange(it) + restTxt + '</div></div>' +
       '<button class="ghost" data-a="w-swap" data-key="' + it.key + '" title="Trocar exercício">⇄</button></div>' +
+      (active && it.autoVideo && S.cfg.autoVideo !== false && S.videoFor(it.ex) ? '<div class="work-video" data-work-video="' + e(it.ex) + '">' + U.videoHtml(it.ex) + '</div>' : '') +
       (it.note ? '<div class="note">' + e(it.note) + '</div>' : '') +
       (S.missing(it.ex).length ? '<div class="hint warn">Precisa de: ' + e(S.missing(it.ex).join(', ')) + ' — não está nos seus equipamentos. Troque o exercício (⇄) ou marque em Ajustes.</div>' : '') +
       (it.hint ? '<div class="hint' + (it.up ? ' up' : '') + '">' + e(it.hint) + '</div>' : '') +
@@ -98,19 +97,19 @@
         (it.unit === 's' && !it.done[i] ? '<button class="ghost" data-a="w-hold" data-key="' + it.key + '" data-i="' + i + '" title="Cronometrar">⏱</button>' : '') +
         '<button class="check" data-a="w-set" data-key="' + it.key + '" data-i="' + i + '" aria-label="Concluir série">✓</button></div>').join('') + '</div></div>';
   }
-  function itemCheck(it) {
+  function itemCheck(it, active) {
     if (it.text) return '<label class="chk' + (it.checked ? ' on' : '') + '"><input type="checkbox" data-chk="' + it.key + '"' + (it.checked ? ' checked' : '') + '><span>' + e(it.text) + '</span></label>' + (it.cardio && it.ex ? '<button class="link" data-a="video" data-ex="' + e(it.ex) + '">▶ Ver vídeo do aquecimento</button>' : '');
     const ex = S.ex(it.ex);
     return '<div class="chk' + (it.checked ? ' on' : '') + '"><input type="checkbox" data-chk="' + it.key + '"' + (it.checked ? ' checked' : '') + ' aria-label="Feito">' +
       '<div class="grow"><span class="ex-name" data-a="exercise" data-ex="' + e(it.ex) + '">' + e(ex.name) + '</span> <span class="muted small">' + U.fmtRange(it) + '</span>' +
-      (it.note ? '<div class="muted small">' + e(it.note) + '</div>' : '') + '</div>' +
+      (it.note ? '<div class="muted small">' + e(it.note) + '</div>' : '') + (active && S.cfg.autoVideo !== false && S.videoFor(it.ex) ? '<div class="work-video" data-work-video="' + e(it.ex) + '">' + U.videoHtml(it.ex) + '</div>' : '') + '</div>' +
       (it.unit === 's' ? '<button class="ghost" data-a="w-chktime" data-key="' + it.key + '" title="Cronometrar">⏱</button>' : '') +
       '<button class="ghost" data-a="video" data-ex="' + e(it.ex) + '" title="Ver vídeo">▶</button></div>';
   }
-  function block(b, bi) {
+  function block(b, bi, activeKey) {
     let body = '';
-    if (b.kind === 'forca') body = b.items.map(itemForca).join('');
-    else if (b.kind === 'check') body = '<div class="card">' + (b.note ? '<p class="muted small">' + e(b.note) + '</p>' : '') + b.items.map(itemCheck).join('') + '</div>';
+    if (b.kind === 'forca') body = b.items.map(it => itemForca(it, it.key === activeKey)).join('');
+    else if (b.kind === 'check') body = '<div class="card">' + (b.note ? '<p class="muted small">' + e(b.note) + '</p>' : '') + b.items.map(it => itemCheck(it, it.key === activeKey)).join('') + '</div>';
     else if (b.kind === 'cardio') body = '<div class="card">' + (b.note ? '<p class="muted">' + e(b.note) + '</p>' : '') + (b.ex ? '<button class="link" data-a="video" data-ex="' + e(b.ex) + '">▶ Ver vídeo do movimento</button>' : '') +
       '<div class="row"><button class="btn" data-a="w-cardio" data-b="' + bi + '">⏱ Iniciar ' + b.min + ' min</button>' +
       '<label class="inline">Minutos feitos <input type="number" inputmode="numeric" min="0" value="' + (b.minutes || '') + '" data-cardio="' + bi + '" placeholder="' + b.min + '–' + b.max + '"></label></div></div>';
@@ -123,25 +122,26 @@
   }
 
   // ---------- modo foco: um passo por vez (cada exercício de força é um passo; aquecimento, cardio e alongamento também) ----------
-  function steps(c) { const out = []; c.blocks.forEach((b, bi) => { if (b.kind === 'forca') b.items.forEach(it => out.push({ b, bi, it })); else out.push({ b, bi }); }); return out; }
-  const stepDone = st => st.it ? st.it.done.every(Boolean) : st.b.kind === 'check' ? st.b.items.every(i => i.checked) : !!(st.b.minutes || st.b.doneOpt);
+  function steps(c) { const out = []; c.blocks.forEach((b, bi) => { if (b.kind === 'forca' || b.kind === 'check') b.items.forEach(it => out.push({ b, bi, it })); else out.push({ b, bi }); }); return out; }
+  const stepDone = st => st.it ? (st.b.kind === 'forca' ? st.it.done.every(Boolean) : !!st.it.checked) : st.b.kind === 'check' ? st.b.items.every(i => i.checked) : !!(st.b.minutes || st.b.doneOpt);
   function focusView(c) {
     const st = steps(c); let idx = Math.min(c.focus.idx || 0, st.length - 1); c.focus.idx = idx;
     const cur = st[idx], doneN = st.filter(stepDone).length;
     let body;
-    if (cur.it) {
+    if (cur.it && cur.b.kind === 'forca') {
       const it = cur.it, next = it.done.indexOf(false), last = S.logsFor(it.ex).filter(h => h.item.unit === it.unit).pop();
       body = '<div class="focus-now">' + (next >= 0 ? '<div class="eyebrow">Série ' + (next + 1) + ' de ' + it.sets + '</div><div class="focus-goal">' + it.vals[next] + (it.unit === 's' ? ' s' : it.unit === 'min' ? ' min' : ' reps') + (it.kgs && it.kgs[next] ? ' · ' + it.kgs[next] + ' kg' : '') + '</div>' : '<div class="eyebrow">Exercício concluído ✓</div>') +
         '<div class="muted small">' + (last ? 'Última vez (' + U.fmtDate(last.log.date) + '): ' + last.item.sets.join(', ') + U.unit(it.unit) + (last.item.kg && last.item.kg.some(Number) ? ' @ ' + Math.max(...last.item.kg) + ' kg' : '') : 'Primeira vez neste exercício') + (it.rest ? ' · descanso ' + U.fmtSec(it.rest) : '') + '</div></div>' +
-        '<section>' + itemForca(it) + '</section>';
-    } else body = block(cur.b, cur.bi);
+        '<section>' + itemForca(it, true) + '</section>';
+    } else if (cur.it) body = '<section><h3>' + e(cur.b.title) + '</h3><div class="card">' + itemCheck(cur.it, true) + '</div></section>';
+    else body = block(cur.b, cur.bi);
     if (idx > 0) body = body.replace('<section>', '<section class="f">'); // avisos de adaptação só no primeiro passo
     return '<header class="wk-head"><div><div class="muted small">Modo foco · passo ' + (idx + 1) + ' de ' + st.length + (cur.it ? ' · ' + e(cur.b.title) : '') + '</div><h1>' + e(c.name) + '</h1></div><button class="btn small ghosty" data-a="w-full">☰ Sessão completa</button></header>' +
       '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + st.length + '" aria-valuenow="' + doneN + '" aria-label="Passos concluídos"><i style="width:' + Math.round(100 * doneN / st.length) + '%"></i></div>' +
       '<div class="focus-steps" aria-hidden="true">' + st.map((x, i) => '<i class="' + (i === idx ? 'cur' : stepDone(x) ? 'ok' : '') + '"></i>').join('') + '</div>' + body +
       '<div class="row between focus-nav"><button class="btn ghosty" data-a="w-step" data-d="-1"' + (idx ? '' : ' disabled') + '>◀ Anterior</button>' +
       (idx < st.length - 1 ? '<button class="btn' + (stepDone(cur) ? '' : ' ghosty') + '" data-a="w-step" data-d="1">Próximo ▶</button>' : '<button class="btn" data-a="w-finish">Concluir treino</button>') + '</div>' +
-      (idx < st.length - 1 ? '<p class="muted small" style="text-align:center">A seguir: ' + e(st[idx + 1].it ? S.ex(st[idx + 1].it.ex).name : st[idx + 1].b.title) + '</p>' : '');
+      (idx < st.length - 1 ? '<p class="muted small" style="text-align:center">A seguir: ' + e(st[idx + 1].it ? (st[idx + 1].it.text || S.ex(st[idx + 1].it.ex).name) : st[idx + 1].b.title) + '</p>' : '');
   }
   A['w-focus'] = () => { const st = steps(S.current); S.current.focus = { idx: Math.max(0, st.findIndex(x => !stepDone(x))) }; S.cfg.focus = true; S.saveCfg(); rerender(); window.scrollTo(0, 0); };
   A['w-full'] = () => { delete S.current.focus; S.cfg.focus = false; S.saveCfg(); rerender(); };
@@ -153,10 +153,10 @@
     if (!c) return '<div class="empty"><p>Nenhum treino em andamento.</p><a class="btn" href="#hoje">Ir para Hoje</a></div>';
     if (c.focus) return focusView(c);
     const tot = c.blocks.flatMap(b => b.kind === 'forca' ? b.items.flatMap(i => i.done) : b.kind === 'check' ? b.items.map(i => i.checked) : [!!(b.minutes || b.doneOpt)]);
-    const pct = Math.round(100 * tot.filter(Boolean).length / Math.max(1, tot.length));
+    const pct = Math.round(100 * tot.filter(Boolean).length / Math.max(1, tot.length)), active = steps(c).find(x => !stepDone(x)), activeKey = active && active.it ? active.it.key : '';
     return '<header class="wk-head"><div><div class="muted small">' + (c.type === 'flex' ? 'Dia leve — a fila não anda' : 'Volta ' + c.round + ' · Sessão ' + (c.sessionIdx + 1)) + (c.deload ? ' · <b>volta leve (metade das séries)</b>' : '') + (c.phase ? '<br>' + e(c.phase) : '') + '</div>' +
       '<h1>' + e(c.name) + '</h1></div><button class="btn small ghosty" data-a="w-focus" title="Mostrar um exercício por vez">🎯 Modo foco</button></header><div class="bar"><i style="width:' + pct + '%"></i></div>' +
-      c.blocks.map(block).join('') +
+      c.blocks.map((b, bi) => block(b, bi, activeKey)).join('') +
       '<div class="row end"><button class="btn danger ghosty" data-a="w-cancel">Descartar</button><button class="btn big" data-a="w-finish">Concluir treino</button></div>';
   };
 
@@ -173,9 +173,11 @@
   });
   document.addEventListener('change', ev => {
     const t = ev.target;
+    if (S.current && t.dataset.chk && U.isResting()) { t.checked = !t.checked; return U.toast('O descanso ainda está rolando. Aguarde ou toque em “Pular”.'); }
     if (S.current && t.dataset.chk) { const it = findItem(t.dataset.chk); if (it) { it.checked = t.checked; advanceFocusIfDone(); rerender(); } }
   });
   A['w-set'] = d => {
+    if (U.isResting()) return U.toast('O descanso ainda está rolando. Aguarde ou toque em “Pular”.');
     const it = findItem(d.key), i = +d.i;
     it.done[i] = !it.done[i];
     if (it.done[i]) { U.beep(880, 80); if (!(i === it.sets - 1 && !it.rest)) U.rest(it.rest || 60, S.ex(it.ex).name + (i < it.sets - 1 ? ' (série ' + (i + 2) + ')' : ' — próximo exercício')); }
@@ -184,12 +186,21 @@
     rerender();
   };
   A['w-hold'] = d => {
+    if (U.isResting()) return U.toast('O descanso ainda está rolando. Aguarde ou toque em “Pular”.');
     const it = findItem(d.key), i = +d.i;
-    U.hold(it.vals[i] || it.max, S.ex(it.ex).name, sec => { it.vals[i] = sec; it.done[i] = true; rerender(); U.rest(it.rest || 60, S.ex(it.ex).name); });
+    const holdSide = (side, first) => U.hold(it.vals[i] || it.max, S.ex(it.ex).name + (it.side ? ' — ' + side : ''), sec => {
+      if (first && it.side) { it.sideVals = it.sideVals || []; it.sideVals[i] = sec; return setTimeout(() => holdSide('lado 2/2', false), 250); }
+      it.vals[i] = it.side ? Math.min(it.sideVals && it.sideVals[i] || sec, sec) : sec; it.done[i] = true; rerender(); U.rest(it.rest || 60, S.ex(it.ex).name);
+    });
+    holdSide(it.side ? 'lado 1/2' : '', !!it.side);
   };
-  A['w-chktime'] = d => { const it = findItem(d.key); U.hold(it.max, S.ex(it.ex).name + (it.side ? ' (um lado)' : ''), () => { if (!it.side) { it.checked = true; rerender(); } }); };
-  A['w-cardio'] = d => { const b = S.current.blocks[+d.b]; U.hold(b.min * 60, b.title, sec => { b.minutes = Math.max(1, Math.round(sec / 60)); advanceFocusIfDone(); rerender(); }); };
+  A['w-chktime'] = d => { if (U.isResting()) return U.toast('O descanso ainda está rolando. Aguarde ou toque em “Pular”.'); const it = findItem(d.key);
+    const second = () => U.hold(it.max, S.ex(it.ex).name + ' — lado 2/2', () => { it.checked = true; advanceFocusIfDone(); rerender(); });
+    U.hold(it.max, S.ex(it.ex).name + (it.side ? ' — lado 1/2' : ''), () => { if (it.side) setTimeout(second, 250); else { it.checked = true; advanceFocusIfDone(); rerender(); } });
+  };
+  A['w-cardio'] = d => { if (U.isResting()) return U.toast('O descanso ainda está rolando. Aguarde ou toque em “Pular”.'); const b = S.current.blocks[+d.b]; U.hold(b.min * 60, b.title, sec => { b.minutes = Math.max(1, Math.round(sec / 60)); advanceFocusIfDone(); rerender(); }); };
   A['w-interval'] = d => {
+    if (U.isResting()) return U.toast('O descanso ainda está rolando. Aguarde ou toque em “Pular”.');
     const b = S.current.blocks[+d.b], o = b.options[+d.o], r = S.current.round === 1 && o.firstRounds ? o.firstRounds : o.rounds;
     U.interval(o, r, () => { b.doneOpt = o.name; advanceFocusIfDone(); rerender(); U.toast('Intervalado concluído!'); });
   };
@@ -269,7 +280,7 @@
     const p = S.program();
     U.modal('<h2>Treino registrado 🎉</h2>' +
       (ready.length ? '<div class="hint up">Critério cumprido em 2 treinos seguidos: <b>' + ready.map(s => e(s.name)).join(', ') + '</b>. Avance em <a href="#habilidades" data-a="modal-close-go" data-go="#habilidades">Habilidades</a>.</div>' : '') +
-      (S.finished() ? '<p>Você concluiu o programa inteiro! Suba o PDF do próximo treino em <b>Programa</b>.</p>'
+      (S.finished() ? '<p>Você concluiu o programa inteiro! Quer montar uma rotina mais desafiadora com base nos seus resultados?</p><div class="row wrap"><button class="btn" data-a="w-new-routine">Sim, criar nova rotina</button><a class="btn ghosty" href="#programa">Agora não</a></div>'
         : (S.mode() === 'fila' ? '<p>Próxima da fila: <b>' + e(p.sessions[S.sessionIdx()].name) + '</b> (volta ' + S.round() + ').</p>' : '<p>Boa! Treino nº ' + S.pos() + ' deste programa.</p>')) +
       '<button class="btn block" data-a="modal-close">Fechar</button>');
     location.hash = '#hoje';

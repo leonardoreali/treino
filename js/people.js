@@ -65,18 +65,34 @@
     const pv = PE.preview; if (!pv) return '<div class="empty">Nada para mostrar. <a href="#perfil">Voltar ao perfil</a></div>';
     const p = pv.prog, al = pv.alunoId && (S.state.alunos || []).find(a => a.id === pv.alunoId);
     return '<h1>Treino sugerido</h1><div class="card hl"><h2>' + e(p.name) + '</h2>' + (al ? '<div class="muted">Para: ' + e(al.nome) + '</div>' : '') + '<p class="pre small">' + e(p.notes[0].text) + '</p></div>' +
+      '<div class="card"><b>Aquecimento e flexibilidade</b><p class="muted small">O treino sugeriu estes exercícios. Marque se quer incluí-los; você pode conferir ou trocar cada vídeo antes de começar.</p><label class="chk"><input type="checkbox" id="pv-mob"><span>Incluir aquecimento e flexibilidade sugeridos</span></label></div>' +
       p.sessions.map((s, i) => '<div class="card"><b>Sessão ' + (i + 1) + '</b> — ' + e(s.name) + ' <span class="muted small">~' + s.duration + ' min</span>' +
-        s.blocks.filter(b => b.kind !== 'check').map(b => '<h4>' + e(b.title) + '</h4><ul class="plain small">' + (b.items || []).map(it => { const id = W.resolve(it, '', ''); return '<li><span class="ex-name" data-a="exercise" data-ex="' + e(id) + '">' + e(S.ex(id).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span></li>'; }).join('') +
+        s.blocks.map(b => '<h4>' + e(b.title) + '</h4><ul class="plain small">' + (b.items || []).map(it => { const id = it.text ? '' : W.resolve(it, '', ''); return '<li>' + (id ? '<span class="ex-name" data-a="exercise" data-ex="' + e(id) + '">' + e(S.ex(id).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span> <button class="ghost" data-a="video" data-ex="' + e(id) + '">▶</button>' : e(it.text || '')) + '</li>'; }).join('') +
           (b.kind === 'cardio' ? '<li>' + b.min + '–' + b.max + ' min — ' + e(b.note) + '</li>' : '') + (b.options || []).map(o => '<li>' + e(o.name) + ': ' + e(o.labels.join(' → ')) + '</li>').join('') + '</ul>').join('') +
-        '<div class="muted small">+ aquecimento e alongamento</div></div>').join('') +
+        '</div>').join('') +
       '<div class="row end wrap"><a class="btn ghosty" href="' + (al ? '#aluno' : '#perfil') + '">Voltar e ajustar</a><button class="btn big" data-a="pv-save">' + (al ? 'Salvar na ficha do aluno' : 'Usar este treino') + '</button></div>' +
       '<p class="muted small">Depois de salvar, dá para trocar exercícios, séries e repetições em Programa → Editar.</p>';
   };
   A['pv-save'] = () => {
     const pv = PE.preview, p = pv.prog; PE.preview = null;
+    const includeMob = !!(U.$('#pv-mob') && U.$('#pv-mob').checked);
+    p.mobilityOptIn = includeMob ? [...new Set(p.sessions.flatMap(s => s.blocks.filter(b => /aquec|mobilidade|alongamento|flexibilidade|volta à calma/i.test(b.title || '')).map(b => b.title)))] : [];
+    p.sessions.forEach(s => { if (!includeMob) s.blocks = s.blocks.filter(b => !/aquecimento|mobilidade ativa|volta à calma|alongamento|flexibilidade/i.test(b.title || '')); });
     S.state.programs[p.id] = p; S.state.pos[p.id] = 0;
     if (pv.alunoId) { p.alunoId = pv.alunoId; S.save(); location.hash = '#aluno'; U.toast('Treino salvo na ficha. Use "Enviar" para mandar pelo WhatsApp.'); }
     else { S.state.activeProgram = p.id; S.save(); location.hash = '#hoje'; U.toast('Treino ativado!'); }
+  };
+  A['w-new-routine'] = () => {
+    const profile = Object.assign({}, S.state.profile || {}), best = ids => Math.max(0, ...ids.flatMap(id => S.logsFor(id).flatMap(h => h.item.sets.map(Number))));
+    const pushBest = best(['flexao', 'flexao-inclinada', 'flexao-joelhos']), pullBest = best(['barra-pronada', 'chin-up']);
+    if (pushBest) profile.flexoes = Math.max(+profile.flexoes || 0, pushBest);
+    if (pullBest) profile.barras = Math.max(+profile.barras || 0, pullBest);
+    profile.nivel = Math.min(3, Math.max(1, +profile.nivel || 1) + 1);
+    const prog = GEN.generate(profile);
+    prog.name = (profile.nome ? profile.nome.split(' ')[0] + ' — ' : '') + 'Próximo ciclo';
+    prog.notes = prog.notes || [];
+    if (prog.notes[0]) prog.notes[0].text += ' Rotina recalculada após o fim do programa, usando o histórico e um nível de desafio acima do ciclo concluído.';
+    PE.preview = { prog, alunoId: null }; U.closeModal(); location.hash = '#previa';
   };
 
   // ================= ALUNOS =================
@@ -109,7 +125,7 @@
   };
   A['al-save'] = () => { read(cur()); S.save(); APP.render(); U.toast('Ficha salva.'); };
   A['al-gen'] = () => { const a = read(cur()); S.save(); PE.preview = { prog: GEN.generate(a, kitOwned(a.kit)), alunoId: a.id }; location.hash = '#previa'; };
-  A['al-manual'] = () => { V.ui.draft = { name: 'Treino de ' + cur().nome, rounds: 12, flex: true, alunoId: cur().id, sessions: [{ name: 'Treino A', items: [] }] }; location.hash = '#programa'; };
+  A['al-manual'] = () => { V.ui.draft = { name: 'Treino de ' + cur().nome, rounds: 12, flex: false, alunoId: cur().id, sessions: [{ name: 'Treino A', items: [] }] }; location.hash = '#programa'; };
   A['al-copy'] = () => { const src = S.state.programs[U.$('#al-copy').value]; if (!src) return; const p = JSON.parse(JSON.stringify(src)); p.id = 'p-' + S.uid(); p.alunoId = cur().id; p.startDate = S.today(); S.state.programs[p.id] = p; S.state.pos[p.id] = 0; S.save(); APP.render(); U.toast('Programa copiado para a ficha.'); };
   A['al-send'] = d => SHARE.program(d.id, cur().fone, (cur().nome || '').split(' ')[0]);
   A['al-prog-del'] = d => { if (confirm('Apagar este treino da ficha?')) { delete S.state.programs[d.id]; S.state.deleted.push(d.id); S.save(); APP.render(); } };

@@ -17,6 +17,7 @@
     ['flexao-um-braco-elevada', 'Flexão de um braço (mão elevada)', 'empurrar', 4, 'Uma mão no banco, pés afastados, corpo sem girar.', 'incline one arm push up progression'],
     ['flexao-um-braco', 'Flexão de um braço', 'empurrar', 5, 'Pés afastados, mão sob o ombro, quadril reto.', 'one arm push up tutorial'],
     ['pike-pushup', 'Pike push-up', 'empurrar', 2, 'Quadril alto, cabeça desce à frente das mãos. Ficou fácil: pés no banco.', 'pike push up form'],
+    ['flexao-parede', 'Flexão na parede', 'empurrar', 1, 'Mãos na parede na altura do peito. Afaste os pés, mantenha o corpo alinhado e aproxime o peito da parede.', 'wall push up tutorial beginner'],
     ['pike-pushup-elevado', 'Pike push-up elevado', 'empurrar', 3, 'Pés no banco, quadril acima dos ombros.', 'elevated pike push up tutorial'],
     ['hspu-parede', 'Flexão em parada de mão (parede)', 'empurrar', 5, 'Parada de mão na parede; desça a cabeça até o chão e empurre.', 'wall handstand push up tutorial'],
     ['mergulho-banco', 'Mergulho no banco', 'empurrar', 1, 'Ombros longe das orelhas, cotovelos para trás.', 'bench dips form'],
@@ -29,6 +30,8 @@
     ['remada-corda', 'Remada com corda na barra', 'puxar', 2, 'Corda amarrada na barra com nó firme; incline para trás e puxe o peito até as mãos. Mais deitado = mais difícil.', 'inverted row rope towel row'],
     ['ytw', 'Y-T-W deitado', 'puxar', 1, 'De bruços no banco; braços formam as letras Y, T e W. 8 de cada.', 'prone YTW exercise'],
     ['barra-negativa', 'Barra negativa', 'puxar', 2, 'Suba com um salto e desça em 3–5 s.', 'negative pull up tutorial'],
+    ['barra-banco-assistida', 'Barra fixa com apoio no banco', 'puxar', 1, 'Apoie um pé em um banco firme sob a barra e use só a ajuda necessária para subir. Controle a descida. Deixe o banco estável e fora do caminho ao descer.', 'foot assisted pull up bench tutorial'],
+    ['barra-elastico', 'Barra fixa com elástico', 'puxar', 1, 'Prenda um elástico próprio para treino à barra, apoie um joelho nele e faça a barra com controle. Confira a fixação antes de cada série.', 'band assisted pull up tutorial'],
     ['barra-pronada', 'Barra pronada', 'puxar', 3, 'Palmas para a frente; pare 1–2 reps antes da falha.', 'perfect pull up form'],
     ['chin-up', 'Barra supinada (chin-up)', 'puxar', 3, 'Palmas para você; queixo acima da barra, descida em 2 s.', 'chin up form'],
     ['isometria-topo', 'Isometria no topo da barra', 'puxar', 3, 'Segure com o queixo acima da barra.', 'pull up top hold isometric'],
@@ -161,11 +164,11 @@
 
   // Próxima variação quando o exercício fica fácil (dupla progressão).
   window.NEXT_VARIATION = {
-    'flexao-inclinada': 'flexao', 'flexao-joelhos': 'flexao', 'flexao': 'flexao-diamante',
+    'flexao-parede': 'flexao-inclinada', 'flexao-inclinada': 'flexao', 'flexao-joelhos': 'flexao', 'flexao': 'flexao-diamante',
     'flexao-diamante': 'flexao-archer', 'flexao-archer': 'flexao-um-braco-elevada',
     'flexao-um-braco-elevada': 'flexao-um-braco', 'flexao-explosiva': 'flexao-palma',
     'pike-pushup': 'pike-pushup-elevado', 'pike-pushup-elevado': 'hspu-parede',
-    'mergulho-banco': 'dips', 'barra-negativa': 'barra-pronada', 'remada-australiana': 'barra-pronada',
+    'mergulho-banco': 'dips', 'barra-banco-assistida': 'barra-negativa', 'barra-negativa': 'barra-pronada', 'remada-australiana': 'barra-pronada',
     'barra-pronada': 'barra-l', 'barra-explosiva': 'barra-cintura', 'barra-cintura': 'muscle-up-negativa',
     'muscle-up-negativa': 'muscle-up', 'agachamento': 'bulgaro', 'bulgaro': 'pistol-assistido',
     'pistol-assistido': 'pistol-banco', 'pistol-banco': 'pistol', 'panturrilha': 'panturrilha-unilateral',

@@ -70,10 +70,11 @@
     const bar = U.$('#timerbar');
     bar.className = 'timerbar ' + o.kind;
     bar.innerHTML = '<div class="tb-fill"></div><div class="tb-row"><div class="tb-time"></div><div class="tb-label"></div>' +
-      (o.kind === 'rest' ? '<button data-a="timer-add">+30 s</button>' : '') + '<button data-a="timer-stop">' + (o.kind === 'rest' ? 'Pular' : 'Parar') + '</button></div>';
+      (o.kind === 'rest' ? '<button data-a="timer-add">+30 s</button>' : '') + '<button data-a="timer-stop">' + (o.kind === 'rest' ? 'Pular descanso' : 'Parar') + '</button></div>';
     bar.hidden = false; document.body.classList.add('has-timer');
     T.iv = setInterval(tick, 200); tick();
   }
+  U.isResting = () => !!(T && T.kind === 'rest');
   U.rest = (seconds, label) => { if (seconds > 0) startBar({ seconds, label: label || '', kind: 'rest' }); };
   U.hold = (seconds, label, onDone) => startBar({ seconds, label, kind: 'hold', prep: 5, onDone });
   U.stopTimer = stopBar;
@@ -140,8 +141,8 @@
     let v;
     if (!id) v = '<div class="novideo">Sem vídeo fixo para este exercício.</div>';
     else if (location.protocol === 'file:') v = '<a class="thumb" target="_blank" rel="noopener" href="https://www.youtube.com/shorts/' + id + '"><img alt="" src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg"><span>▶ Abrir no YouTube</span></a>';
-    else v = '<div class="' + ((window.VIDEO_WIDE || {})[exId] && !S.state.videos[exId] ? 'vid-wide' : 'short') + '"><iframe src="https://www.youtube-nocookie.com/embed/' + id + '?playsinline=1&rel=0&modestbranding=1" title="Vídeo do exercício" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
-    return v + '<div class="vid-links"><a target="_blank" rel="noopener" href="' + U.searchUrl(ex) + '">🔎 Buscar outros tutoriais</a>' +
+    else v = '<div class="' + ((window.VIDEO_WIDE || {})[exId] && !S.state.videos[exId] ? 'vid-wide' : 'short') + '"><iframe src="https://www.youtube-nocookie.com/embed/' + id + '?playsinline=1&rel=0&modestbranding=1' + (S.cfg.autoVideo !== false ? '&autoplay=1&mute=1' : '') + '" title="Vídeo do exercício" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+    return v + '<div class="vid-links">' + (id ? '<a target="_blank" rel="noopener" href="https://www.youtube.com/shorts/' + id + '">⛶ Abrir no YouTube / tela cheia</a>' : '') + '<a target="_blank" rel="noopener" href="' + U.searchUrl(ex) + '">🔎 Buscar outros tutoriais</a>' +
       (S.cfg.ytKey ? '<button class="link" data-a="video-pick" data-ex="' + U.esc(exId) + '">Escolher vídeo</button>' : '') +
       '<button class="link" data-a="video-change" data-ex="' + U.esc(exId) + '">' + (S.cfg.ytKey ? 'Colar link' : 'Trocar vídeo') + '</button></div>';
   };
@@ -155,10 +156,29 @@
       (ex.dose ? '<p class="small"><b>Dose recomendada:</b> ' + U.fmtRange(ex.dose) + (ex.mod === 'estatica' ? ' · no fim do treino ou em dia separado' : ex.mod === 'ativa' ? ' · serve de aquecimento' : '') + '</p>' : '') +
       (ex.warn ? '<div class="warn-box"><span aria-hidden="true">⚠️</span> <span>' + U.esc(ex.warn) + '</span></div>' : '') +
       '<p class="small"><b>Equipamento:</b> ' + (S.needs(exId).length ? S.needs(exId).map(q => { const n = (S.allEquip().find(x => x.id === q) || { name: q }).name, ok = S.owned().includes(q); return '<span class="' + (ok ? 'good' : 'bad') + '">' + (ok ? '✓ ' : '✗ ') + U.esc(n) + '</span>'; }).join(' · ') : 'nenhum (peso do corpo)') + '</p>' +
+      (/^c-/.test(ex.id) ? '<button class="btn small ghosty" data-a="lib-edit" data-ex="' + U.esc(exId) + '">Editar exercício</button>' : '') +
       (next ? '<p class="muted">Ficou fácil? Próxima variação' + (S.ex(next).sup ? ' (exige supervisão)' : '') + ': <a href="#" data-a="exercise" data-ex="' + next + '">' + U.esc(S.ex(next).name) + '</a></p>' : '') +
       (hist.length ? '<h3>Últimos registros</h3><ul class="plain">' + hist.map(h => '<li><b>' + U.fmtDate(h.log.date) + '</b> — ' + h.item.sets.join(', ') + U.unit(h.item.unit) + (h.item.kg && h.item.kg.some(Number) ? ' @ ' + Math.max(...h.item.kg) + ' kg' : '') + '</li>').join('') + '</ul>' : ''));
   };
   A.exercise = d => U.showExercise(d.ex);
+  A['lib-edit'] = d => {
+    const ex = S.ex(d.ex), cats = Object.entries(CATEGORIES).map(c => '<option value="' + U.esc(c[0]) + '"' + (ex.cat === c[0] ? ' selected' : '') + '>' + U.esc(c[1]) + '</option>').join('');
+    U.modal('<h2>Editar exercício</h2><label>Nome <input id="ce-name" value="' + U.esc(ex.name) + '"></label><label>Categoria <select id="ce-cat">' + cats + '</select></label>' +
+      '<label>Nível <select id="ce-lvl">' + LEVELS.slice(1).map((l, i) => '<option value="' + (i + 1) + '"' + (ex.level === i + 1 ? ' selected' : '') + '>' + U.esc(l) + '</option>').join('') + '</select></label>' +
+      '<label>Como fazer <textarea id="ce-how" rows="3">' + U.esc(ex.how || '') + '</textarea></label><label>Padrão de movimento <select id="ce-pat"><option value="">Nenhum / não sei</option>' + Object.entries(PATTERNS).map(p => '<option value="' + U.esc(p[0]) + '"' + (ex.pat === p[0] ? ' selected' : '') + '>' + U.esc(p[1]) + '</option>').join('') + '</select></label><label>Equipamento <select id="ce-eq"><option value="">Peso do corpo</option>' + S.allEquip().map(q => '<option value="' + U.esc(q.id) + '"' + (S.needs(ex.id).includes(q.id) ? ' selected' : '') + '>' + U.esc(q.name) + '</option>').join('') + '</select></label>' +
+      '<label>Vídeo (link do YouTube) <input id="ce-vid" value="' + U.esc(S.videoFor(ex.id) ? 'https://youtu.be/' + S.videoFor(ex.id) : '') + '"></label>' +
+      '<div class="card"><b>Articulações exigidas</b><div class="row wrap">' + Object.entries(JOINTS).map(j => '<label class="chk"><input type="checkbox" class="ce-joint" value="' + U.esc(j[0]) + '"' + ((ex.jointsManual || jointsOf(ex) || []).includes(j[0]) ? ' checked' : '') + '><span>' + U.esc(j[1]) + '</span></label>').join('') + '</div><label class="chk"><input type="checkbox" id="ce-jok"><span>Conferi as articulações</span></label></div>' +
+      '<button class="btn block" data-a="lib-edit-save" data-ex="' + U.esc(ex.id) + '">Salvar alterações</button>');
+  };
+  A['lib-edit-save'] = d => {
+    const ex = S.ex(d.ex), name = U.$('#ce-name').value.trim(), url = U.$('#ce-vid').value.trim(), video = url ? U.ytId(url) : '';
+    if (!name) return U.toast('Dê um nome ao exercício.');
+    if (url && !video) return U.toast('Não reconheci esse link do YouTube.');
+    const joints = [...document.querySelectorAll('.ce-joint:checked')].map(x => x.value);
+    if (!joints.length || !U.$('#ce-jok').checked) return U.toast('Confira e confirme as articulações exigidas.');
+    Object.assign(ex, { name, cat: U.$('#ce-cat').value, level: +U.$('#ce-lvl').value, how: U.$('#ce-how').value.trim(), q: name, pat: U.$('#ce-pat').value || undefined, equip: U.$('#ce-eq').value ? [U.$('#ce-eq').value] : [], jointsManual: joints });
+    S.state.videos[ex.id] = video; S.save(); U.showExercise(ex.id);
+  };
   A.video = d => U.showExercise(d.ex);
   A['video-change'] = d => {
     const url = prompt('Cole o link do vídeo/short do YouTube para este exercício.\n(Deixe vazio para voltar ao vídeo padrão.)');

@@ -9,7 +9,7 @@
   // Com lesão em tratamento não se troca por um exercício parecido: sai tudo que usa a região.
   const UPPER = ['ombro', 'cotovelo', 'punho'], LOWER = ['joelho', 'tornozelo', 'quadril'];
   const INJ_CATS = { ombro: ['empurrar', 'puxar', 'habilidade'], cotovelo: ['empurrar', 'puxar', 'habilidade'], punho: ['empurrar', 'puxar', 'habilidade'], joelho: ['pernas'], tornozelo: ['pernas'], quadril: ['pernas'], lombar: ['pernas', 'core'], pescoco: ['habilidade'] };
-  let today = { tired: false, pain: [], injury: false }; // respostas do "antes de começar"
+  let today = { tired: false, pain: [], injury: false, includeMob: [] }; // respostas do "antes de começar"
 
   const sessLogs = (pid, si) => S.sortedLogs().filter(l => l.programId === pid && l.type === 'session' && l.sessionIdx === si && l.feel);
   // +1 série depois de 2 "fácil" seguidos na mesma sessão; −1 depois de 2 "pesado" (ou 1 pesado com esforço 9–10).
@@ -49,6 +49,7 @@
     build0(type, forced);
     const c = S.current; if (!c || type !== 'session') { today = { tired: false, pain: [], injury: false }; return; }
     const notes = [], adj = sessAdj(c.programId, c.sessionIdx), areas = [...new Set(today.pain.concat(recentPain()))], avoid = avoidSet(areas);
+    c.blocks = c.blocks.filter(b => !/aquec|mobilidade|alongamento|flexibilidade|volta à calma/i.test(b.title || '') || today.includeMob.includes(b.title));
     const delta = adj + (today.tired ? -1 : 0);
     if (adj > 0) notes.push('Você achou esta sessão fácil nas 2 últimas vezes: <b>+1 série</b> nos exercícios.');
     if (adj < 0) notes.push('Esta sessão vinha pesada demais: <b>−1 série</b> até ficar na medida.');
@@ -88,27 +89,35 @@
   // ---------- antes de começar ----------
   const start0 = A.start;
   let pending = null;
+  let selectedEnergy = null;
   A.start = d => {
     if (S.current || d.type !== 'session') return start0(d);
-    pending = { type: d.type, si: d.si };
+    pending = { type: d.type, si: d.si }; selectedEnergy = null;
     const rp = recentPain();
-    U.modal('<h2>Antes de começar</h2><p class="muted">Como você está hoje? O treino se ajusta à resposta.</p>' +
-      '<button class="choice" data-a="pre-go" data-how="ok"><span class="em">💪</span><span><b>Bem</b><small>Treino normal.</small></span></button>' +
-      '<button class="choice" data-a="pre-go" data-how="tired"><span class="em">😴</span><span><b>Cansado ou dormi mal</b><small>Treino mais leve: uma série a menos.</small></span></button>' +
-      '<div class="card"><b>🤕 Com dor ou lesão</b><p class="muted small">Marque onde. O app troca ou sinaliza os exercícios que forçam a região.</p><div class="chips" id="pre-pain" style="flex-wrap:wrap">' +
+    const p = S.program(), si = d.si != null && d.si !== '' ? +d.si : S.sessionIdx(), session = p.sessions[si];
+    const mobilityBlocks = (session ? session.blocks : []).filter(b => /aquec|mobilidade|alongamento|flexibilidade|volta à calma/i.test(b.title || ''));
+    const mobilityPrompt = mobilityBlocks.length ? '<div class="card"><b>Incluir aquecimento e flexibilidade?</b><p class="muted small">Confira os movimentos e selecione os blocos que quer fazer neste treino. Você pode mudar essa escolha depois.</p>' + mobilityBlocks.map(b => '<label class="chk"><input type="checkbox" class="pre-mob" value="' + e(b.title) + '"' + (p.mobilityOptIn === true || Array.isArray(p.mobilityOptIn) && p.mobilityOptIn.includes(b.title) ? ' checked' : '') + '><span><b>' + e(b.title) + '</b><ul class="plain small">' + (b.items || []).map(it => it.text ? '<li>' + e(it.text) + '</li>' : '<li>' + e(S.ex(W.resolve(it, p.id, '')).name) + ' · ' + U.fmtRange(it) + (S.videoFor(W.resolve(it, p.id, '')) ? ' <button class="ghost" data-a="video" data-ex="' + e(W.resolve(it, p.id, '')) + '">▶ vídeo</button>' : '') + '</li>').join('') + '</ul></span></label>').join('') + '</div>' : '';
+    U.modal('<h2>Antes de começar</h2><p class="muted">Primeiro, escolha sua energia. Depois, informe se há dor ou lesão — sentir-se bem não significa que o joelho ou outra região já esteja recuperado.</p>' +
+      mobilityPrompt +
+      '<div class="chips" id="pre-energy"><button data-a="pre-energy" data-v="ok">💪 Energia boa</button><button data-a="pre-energy" data-v="tired">😴 Cansado ou dormi mal</button></div>' +
+      '<div class="card"><b>Como está seu corpo hoje?</b><p class="muted small">Marque qualquer dor ou lesão atual, mesmo que sua energia esteja boa.</p><div class="chips" id="pre-pain" style="flex-wrap:wrap">' +
       Object.entries(AREAS).map(a => '<button data-a="chip-toggle" data-v="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
       (rp.length ? '<p class="muted small">Dor registrada nos últimos 7 dias (' + e(names(rp)) + ') já está sendo considerada. Marque acima só o que estiver doendo hoje.</p>' : '') +
       '<label class="chk"><input type="checkbox" id="pre-inj"><span>É fratura, cirurgia recente ou lesão em tratamento</span></label>' +
-      '<button class="btn block" data-a="pre-go" data-how="pain">Adaptar o treino de hoje</button></div>' +
+      '<label class="chk"><input type="checkbox" id="pre-none"><span>Estou sem dor hoje</span></label><button class="btn block" data-a="pre-go">Continuar para o treino</button></div>' +
       '<p class="muted small">Dor forte, inchaço, formigamento ou dor no peito: não treine e procure atendimento.</p>');
   };
+  A['pre-energy'] = (d, el) => { selectedEnergy = d.v; el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); };
   A['chip-toggle'] = (d, el) => el.classList.toggle('on');
-  A['pre-go'] = d => {
-    today = { tired: d.how === 'tired', pain: [], injury: false };
-    if (d.how === 'pain') {
-      today.pain = [...document.querySelectorAll('#pre-pain .on')].map(b => b.dataset.v); today.injury = U.$('#pre-inj').checked;
-      if (!today.pain.length && !recentPain().length) return U.toast('Marque onde é a dor.');
-    }
+  A['pre-go'] = () => {
+    if (!selectedEnergy) return U.toast('Escolha como está sua energia hoje.');
+    const pain = [...document.querySelectorAll('#pre-pain .on')].map(b => b.dataset.v), none = U.$('#pre-none').checked;
+    if (pain.length && none) return U.toast('Marque as regiões com dor ou confirme que está sem dor.');
+    if (!pain.length && !none) return U.toast('Informe se está sem dor ou marque a região que incomoda.');
+    if (U.$('#pre-inj').checked && !pain.length) return U.toast('Marque a região afetada pela lesão.');
+    const includeMob = [...document.querySelectorAll('.pre-mob:checked')].map(x => x.value);
+    if (U.$('.pre-mob')) { S.program().mobilityOptIn = includeMob; S.save(); }
+    today = { tired: selectedEnergy === 'tired', pain, injury: U.$('#pre-inj').checked, includeMob };
     U.closeModal(); start0(pending || { type: 'session' });
   };
 

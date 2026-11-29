@@ -19,9 +19,9 @@
   G.AVOID = AVOID;
   // Padrões de movimento: [exercício, nível 1-3]. Primeiro os de peso do corpo, depois os de academia.
   const PAT = {
-    pushH: [['flexao-inclinada', 1], ['flexao-joelhos', 1], ['flexao', 2], ['flexao-diamante', 3], ['dips', 3], ['flexao-archer', 4], ['flexao-pseudo-planche', 4], ['supino-maquina', 1], ['supino-halteres', 2], ['supino-barra', 3], ['supino-inclinado', 2]],
+    pushH: [['flexao-parede', 1], ['flexao-inclinada', 1], ['flexao-joelhos', 1], ['flexao', 2], ['flexao-diamante', 3], ['dips', 3], ['flexao-archer', 4], ['flexao-pseudo-planche', 4], ['supino-maquina', 1], ['supino-halteres', 2], ['supino-barra', 3], ['supino-inclinado', 2]],
     pushV: [['mergulho-banco', 1], ['pike-pushup', 2], ['pike-pushup-elevado', 3], ['hspu-parede', 4], ['desenvolvimento-maquina', 1], ['desenvolvimento-halteres', 2]],
-    pullV: [['barra-negativa', 1], ['chin-up', 2], ['barra-pronada', 3], ['barra-l', 4], ['barra-archer', 4], ['puxada-alta', 1]],
+    pullV: [['barra-banco-assistida', 1], ['barra-elastico', 1], ['barra-negativa', 1], ['chin-up', 2], ['barra-pronada', 3], ['barra-l', 4], ['barra-archer', 4], ['puxada-alta', 1]],
     pullH: [['remada-australiana', 1], ['remada-corda', 2], ['remada-maquina', 1], ['remada-baixa', 1], ['remada-serrote', 2], ['remada-curvada', 3], ['ytw', 1], ['superman', 1]],
     knee: [['agachamento', 1], ['bulgaro', 2], ['pistol-assistido', 3], ['pistol', 4], ['leg-press', 1], ['goblet', 1], ['agachamento-barra', 3]],
     hip: [['meia-ponte', 1], ['ponte-gluteo-elastico', 1], ['hip-hinge-bastao', 1], ['stiff-unilateral-livre', 2], ['ponte-unilateral', 2], ['hip-thrust', 2], ['stiff', 2], ['terra', 3]],

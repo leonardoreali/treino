@@ -1,7 +1,7 @@
 /* Equipamentos e o que cada exercício precisa. Exercício fora da lista = só o peso do corpo. */
 (function () {
   window.EQUIP = [
-    ['barra', 'Barra fixa'], ['paralelas', 'Paralelas ou 2 cadeiras firmes'], ['banco', 'Banco ou cadeira'],
+    ['barra', 'Barra fixa'], ['paralelas', 'Paralelas ou 2 cadeiras firmes'], ['banco', 'Banco ou cadeira'], ['superband', 'Elástico longo para barra'],
     ['corda-pular', 'Corda de pular'], ['elastico', 'Mini elásticos'], ['corda-remada', 'Corda ou toalha para remada'],
     ['degrau', 'Escada ou degrau'], ['parede', 'Parede livre'], ['colchonete', 'Colchonete'],
     ['barra-baixa', 'Barra baixa ou mesa firme'], ['poste', 'Poste vertical'], ['argolas', 'Argolas'], ['saco', 'Saco de pancada'],
@@ -12,6 +12,9 @@
   const needs = {};
   const add = (eq, ids) => ids.split(' ').forEach(id => { (needs[id] = needs[id] || []).push(eq); });
   add('barra', 'dead-hang escapula-barra barra-negativa barra-pronada chin-up isometria-topo barra-l barra-explosiva barra-cintura muscle-up-negativa muscle-up barra-archer elevacao-joelhos elevacao-pernas toes-to-bar front-lever-tuck fl-tuck-avancado fl-uma-perna fl-straddle front-lever back-lever remada-corda');
+  add('barra', 'barra-banco-assistida barra-elastico');
+  add('banco', 'barra-banco-assistida');
+  add('superband', 'barra-elastico');
   add('corda-remada', 'remada-corda');
   add('barra-baixa', 'remada-australiana');
   add('banco', 'flexao-inclinada flexao-declinada pike-pushup-elevado mergulho-banco bulgaro pistol-banco flexao-um-braco-elevada ytw dragon-flag');

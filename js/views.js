@@ -281,7 +281,7 @@
   });
   A['prog-use'] = d => { S.state.activeProgram = d.id; S.save(); APP.render(); };
   A['prog-del'] = d => { if (confirm('Apagar este programa? O histórico de treinos é mantido.')) { delete S.state.programs[d.id]; S.state.deleted.push(d.id); S.save(); APP.render(); } };
-  A['prog-new'] = () => { ui.draft = { name: 'Meu treino', rounds: 12, flex: true, sessions: [{ name: 'Sessão 1', items: [] }] }; APP.render(); };
+  A['prog-new'] = () => { ui.draft = { name: 'Meu treino', rounds: 12, flex: false, sessions: [{ name: 'Sessão 1', items: [] }] }; APP.render(); };
   A['prog-edit'] = d => {
     const p = S.state.programs[d.id];
     ui.draft = { id: p.id, name: p.name, rounds: p.rounds, flex: false, keep: p, sessions: p.sessions.map((s, si) => ({ name: s.name,
@@ -310,7 +310,7 @@
     try {
       const txt = raw, d = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
       if (!Array.isArray(d.sessions)) throw new Error('sem "sessions"');
-      ui.draft = { name: d.name || 'Meu treino', rounds: +d.rounds || 12, flex: true, sessions: d.sessions.map(s => ({ name: s.name || 'Sessão', items: (s.items || []).map(i => Object.assign({ sets: 3, min: 10, max: 10, unit: 'reps' }, i)) })) };
+      ui.draft = { name: d.name || 'Meu treino', rounds: +d.rounds || 12, flex: false, sessions: d.sessions.map(s => ({ name: s.name || 'Sessão', items: (s.items || []).map(i => Object.assign({ sets: 3, min: 10, max: 10, unit: 'reps' }, i)) })) };
       U.closeModal(); APP.render();
     } catch (err) { U.toast('Não consegui ler esse JSON: ' + err.message); }
   };
@@ -322,7 +322,7 @@
       '<datalist id="ex-names">' + S.allExercises().map(x => '<option value="' + e(x.name) + '">').join('') + '</datalist>' +
       '<div class="card"><label>Nome do programa <input id="ed-name" value="' + e(d.name) + '"></label><div class="row wrap"><label>Voltas (repetições da sequência) <input id="ed-rounds" type="number" min="1" value="' + d.rounds + '"></label>' +
       '<label>Voltas leves, com metade das séries (ex.: 4, 8, 12) <input id="ed-deload" value="' + e((d.deload || (d.keep && d.keep.deloadRounds) || []).join(', ')) + '"></label></div>' +
-      (d.keep ? '' : '<label class="chk"><input type="checkbox" id="ed-flex"' + (d.flex ? ' checked' : '') + '><span>Incluir aquecimento no início e rotina curta de flexibilidade no fim de cada sessão</span></label>') + '</div>' +
+      (d.keep ? '' : '<label class="chk"><input type="checkbox" id="ed-flex"' + (d.flex ? ' checked' : '') + '><span>Incluir aquecimento e flexibilidade</span></label>' + (() => { const base = DEFAULT_PROGRAM.sessions[0].blocks, chosen = [base[0], base[base.length - 1]]; return '<details class="card"><summary>Ver os exercícios sugeridos para esses blocos</summary><p class="muted small">Eles só entram no programa se você marcar a opção acima.</p>' + chosen.map(b => '<h4>' + e(b.title) + '</h4><ul class="plain small">' + b.items.map(it => it.text ? '<li>' + e(it.text) + '</li>' : '<li><span class="ex-name" data-a="exercise" data-ex="' + e(it.ex) + '">' + e(S.ex(it.ex).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span> <button class="ghost" data-a="video" data-ex="' + e(it.ex) + '">▶</button></li>').join('') + '</ul>').join('') + '</details>'; })()) + '</div>' +
       ((d.logs && d.logs.length) || (d.tests && d.tests.length) || d.sameAs ? '<div class="card hl"><h2>Seus dados no PDF</h2>' +
         '<ul class="plain small">' + (d.startDate ? '<li>Início do programa: <b>' + U.fmtDate(d.startDate) + '</b></li>' : '') +
         (d.tests || []).map(t => '<li>Teste — ' + e(t.name) + ': <b>' + (t.baseline != null ? t.baseline + U.unit(t.unit) : 'a medir') + '</b>' + (t.goal ? ' → meta ' + e(t.goal) : '') + '</li>').join('') +
@@ -447,7 +447,7 @@
       delete S.state.swaps[id];
     } else {
       const base = DEFAULT_PROGRAM.sessions[0].blocks, aq = base[0], fx = base[base.length - 1];
-      prog = { id, name: d.name, rounds: d.rounds, startDate: S.today(), deloadRounds: d.deload || [], tests: JSON.parse(JSON.stringify(DEFAULT_PROGRAM.tests)), notes: [],
+      prog = { id, name: d.name, rounds: d.rounds, startDate: S.today(), deloadRounds: d.deload || [], mobilityOptIn: !!d.flex, tests: JSON.parse(JSON.stringify(DEFAULT_PROGRAM.tests)), notes: [],
         sessions: d.sessions.filter(hasWork).map(s => { const x = extraBlocks(s), items = toItems(s);
           return { name: s.name, blocks: (d.flex ? [JSON.parse(JSON.stringify(aq))] : []).concat(x.c, items.length ? [{ title: s.name, kind: 'forca', items }] : [], x.i, d.flex ? [JSON.parse(JSON.stringify(fx))] : []) }; }) };
       if (!prog.sessions.length) return U.toast('Adicione pelo menos um exercício.');
@@ -509,7 +509,7 @@
     '<div class="card"><h2>Backup manual</h2><p class="muted">Baixe um arquivo com tudo (treinos, programas, medidas) ou restaure um backup. Antes de restaurar, o app guarda uma cópia do que está aqui.</p><div class="row wrap"><button class="btn" data-a="backup">⬇ Baixar backup</button>' +
     '<label class="btn ghosty">⬆ Restaurar backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div>' +
     (S.previous() ? '<p class="small">Cópia anterior guardada em ' + new Date(S.previous().d).toLocaleString((window.I18N && I18N.locale || 'pt-BR'), { dateStyle: 'short', timeStyle: 'short' }) + '. <button class="link" data-a="undo-restore">Voltar para ela</button></p>' : '') + '</div>' +
-    '<div class="card"><h2>Preferências</h2><label class="chk"><input type="checkbox" id="snd"' + (S.cfg.sound ? ' checked' : '') + '><span>Sons dos timers</span></label></div>' +
+    '<div class="card"><h2>Preferências</h2><label class="chk"><input type="checkbox" id="snd"' + (S.cfg.sound ? ' checked' : '') + '><span>Sons dos timers</span></label><label class="chk"><input type="checkbox" id="auto-video"' + (S.cfg.autoVideo !== false ? ' checked' : '') + '><span>Reproduzir vídeos automaticamente durante cada exercício (padrão)</span></label></div>' +
     INSTALL.card() +
     '<div class="card"><h2>Zona de perigo</h2><button class="btn danger ghosty" data-a="reset">Apagar todos os dados deste aparelho</button></div>';
   A['sync-connect'] = async () => { S.cfg.token = U.$('#tok').value.trim(); S.saveCfg(); if (!S.cfg.token) return U.toast('Cole o token primeiro.'); await S.sync(); APP.render(); };
@@ -518,6 +518,7 @@
     if (!S.cfg.ytKey) return U.toast('Chave removida.');
     try { await U.ytSearch('push up shorts'); U.toast('Chave funcionando!'); } catch (err) { U.toast('A chave não funcionou: ' + err.message); }
   };
+  document.addEventListener('change', ev => { if (ev.target.id === 'auto-video') { S.cfg.autoVideo = ev.target.checked; S.saveCfg(); if (S.current) APP.render(); } });
   A['sync-off'] = () => { if (!confirm('Desligar a sincronização neste aparelho? O backup na nuvem e os outros aparelhos continuam como estão.')) return; S.disconnect(); APP.render(); U.toast('Sincronização desligada neste aparelho.'); };
   A['sync-del'] = async () => {
     if (!confirm('Apagar o backup da nuvem (o Gist no GitHub)? Os dados deste aparelho ficam, mas os outros aparelhos param de sincronizar. Não dá para desfazer.')) return;

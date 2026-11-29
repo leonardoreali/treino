@@ -50,6 +50,11 @@
         (S.isDeload() ? '<span>volta leve</span>' : '') + '</div>' +
         (S.current ? '' : '<div class="row wrap"><button class="btn big" data-a="start" data-type="session" data-si="' + si + '">▶ Começar treino</button><button class="btn ghosty" data-a="mob-menu">🧘 Mobilidade e alongamento</button></div>') +
         '<div class="muted small" style="margin-top:10px">' + e(p.name) + '</div></div>';
+      h += '<details class="card"><summary><b>Ver exercícios do treino</b> <span class="muted small">com vídeos e edição</span></summary>' +
+        blocks.map((b, bi) => '<h4>' + e(b.title) + '</h4><ul class="plain small">' + (b.items || []).map((it, ii) => { const id = it.text ? '' : W.resolve(it, p.id, si + '.' + bi + '.' + ii); return '<li>' + (id ? '<span class="ex-name" data-a="exercise" data-ex="' + e(id) + '">' + e(S.ex(id).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span> <button class="ghost" data-a="video" data-ex="' + e(id) + '">▶</button>' : e(it.text || '')) + '</li>'; }).join('') +
+          (b.ex ? '<li><span class="ex-name" data-a="exercise" data-ex="' + e(b.ex) + '">' + e(S.ex(b.ex).name) + '</span> <button class="ghost" data-a="video" data-ex="' + e(b.ex) + '">▶</button></li>' : '') +
+          (b.options || []).map(o => '<li>' + e(o.name) + ' — ' + e((o.labels || []).join(', ')) + '</li>').join('') + '</ul>').join('') +
+        (S.current ? '' : '<div class="row wrap"><button class="btn small ghosty" data-a="prog-edit" data-id="' + e(p.id) + '">Editar antes de começar</button></div>') + '</details>';
       if (fase) h += '<div class="hint">' + e(fase.label) + '</div>';
       if (S.isDeload()) h += '<div class="hint up">Volta leve: metade das séries e <a href="#evolucao" data-a="evo-tab" data-tab="testes">reteste dos números do início</a>.</div>';
       if (caindo || exausto) h += '<div class="hint warn">' + (caindo ? 'Caíram 2 treinos seguidos: ' + e(quedas.map(i => S.ex(i.ex).name).join(', ')) + '. ' : 'Seus 2 últimos treinos foram esforço 9–10. ') + 'Pode ser cansaço acumulado: considere descansar hoje ou fazer só o alongamento.</div>';
