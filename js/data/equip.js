@@ -1,10 +1,11 @@
 /* Equipamentos e o que cada exercício precisa. Exercício fora da lista = só o peso do corpo. */
 (function () {
   window.EQUIP = [
-    ['barra', 'Barra fixa'], ['paralelas', 'Paralelas ou 2 cadeiras firmes'], ['banco', 'Banco ou cadeira'], ['superband', 'Elástico longo para barra'],
-    ['corda-pular', 'Corda de pular'], ['elastico', 'Mini elásticos'], ['corda-remada', 'Corda ou toalha para remada'],
+    ['barra', 'Barra fixa'], ['paralelas', 'Paralelas ou 2 cadeiras firmes'], ['banco', 'Banco ou cadeira'], ['superband', 'Elástico grande em loop (super band)'],
+    ['corda-pular', 'Corda de pular'], ['elastico', 'Mini elásticos curtos (loop)'], ['faixa-elastica-longa', 'Faixa elástica longa'], ['corda-remada', 'Corda ou toalha para remada'],
     ['degrau', 'Escada ou degrau'], ['parede', 'Parede livre'], ['colchonete', 'Colchonete'],
-    ['barra-baixa', 'Barra baixa ou mesa firme'], ['poste', 'Poste vertical'], ['argolas', 'Argolas'], ['saco', 'Saco de pancada'],
+    ['barra-baixa', 'Barra baixa ou mesa firme'], ['banco-inclinado', 'Banco regulável/inclinado'], ['bola-suica', 'Bola suíça'],
+    ['poste', 'Poste vertical'], ['argolas', 'Argolas'], ['saco', 'Saco de pancada'],
   ].map(r => ({ id: r[0], name: r[1] }));
   // O que o PDF inicial indica que já existe em casa.
   window.EQUIP_DEFAULT = ['barra', 'paralelas', 'banco', 'corda-pular', 'elastico', 'corda-remada', 'degrau', 'parede', 'colchonete'];

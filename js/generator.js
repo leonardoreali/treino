@@ -47,7 +47,7 @@
     pull: ['Puxar', 'pullV pullH bi rear pullH coreB'],
     legs: ['Pernas', 'knee hip single ham calf coreA'],
   };
-  const TIMED = new Set(['prancha', 'prancha-lateral', 'hollow-body', 'superman', 'wall-sit', 'dead-hang']);
+  const TIMED = new Set(['prancha', 'prancha-lateral', 'hollow-body', 'superman', 'wall-sit', 'dead-hang', 'guarda', 'sombra']);
   const SKILL_OF = { pushH: 'flexao-um-braco', knee: 'pistol' };
 
   G.imc = p => p.peso && p.altura ? p.peso / Math.pow(p.altura / 100, 2) : null;
@@ -79,7 +79,7 @@
       return (alt && pref[1] ? pref[1] : c[0])[0];
     };
     const VOL = { forca: [4, 5, 8, 4, 6, 150], hipertrofia: [lvl > 1 ? 4 : 3, 8, 12, 8, 12, 90], emagrecer: [3, 10, 15, 10, 15, 60], saude: [lvl > 1 ? 3 : 2, 10, 15, 10, 15, 75], habilidades: [lvl > 1 ? 4 : 3, 6, 10, 6, 10, 120] }[careful && goal === 'forca' ? 'saude' : goal];
-    const maxEx = time <= 30 ? 4 : time <= 45 ? 6 : 7;
+    const maxEx = Math.max(3, (time <= 30 ? 4 : time <= 45 ? 6 : 7) - (p.muaythai ? 1 : 0));
     const item = (ex, n, pat) => {
       const core = /^core/.test(pat), acc = core || (goal === 'forca' && /^(tri|bi|delt|rear|calf|legIso)/.test(pat));
       const w = S.ex(ex).w, sets = Math.min(careful ? 3 : 5, Math.max(2, VOL[0] - (n >= 2 ? 1 : 0) + (n >= 2 && VOL[0] <= 2 ? 1 : 0)));
@@ -91,7 +91,7 @@
       if (goal === 'habilidades' && SKILL_OF[pat] && S.skill(SKILL_OF[pat]).steps.some(s => s.ex === ex)) { o.skill = SKILL_OF[pat]; }
       return o;
     };
-    let seedN = 0; const mctx = () => ({ lvl, goal, time, seed: seedN, limits: p.limit, can: id => can(id) && !MOB.avoidFor(p.limit).has(id) });
+    let seedN = 0; const mctx = () => ({ lvl, goal, flexGoal: p.flexGoal || 'alongar', time, seed: seedN, limits: p.limit, can: id => can(id) && !MOB.avoidFor(p.limit).has(id) });
     // aquecimento: cardio leve + mobilidade ativa das articulações que a sessão mais usa (nada de alongamento estático antes de força)
     const short = time <= 30;
     const aquec = regs => ({ title: 'Aquecimento', kind: 'check', items: [
@@ -106,6 +106,22 @@
     };
     const cardioEx = ['esteira', 'bicicleta', 'eliptico'].find(can) || 'caminhada';
     const cardio = long => ({ title: 'Cardio contínuo', kind: 'cardio', ex: cardioEx, min: (long ? 25 : 15) + (lvl - 1) * 5, max: (long ? 35 : 20) + (lvl - 1) * 5, note: 'Ritmo em que dá para falar frases curtas: ' + S.ex(cardioEx).name.toLowerCase() + '.' });
+    const muayThai = si => {
+      const stage = Math.min(3, Math.floor((S.round() - 1) / 4)), sets = 2 + Math.min(2, stage);
+      const lessons = [
+        ['guarda', 'jab', 'direto', 'sombra'], ['guarda', 'teep', 'joelhada', 'sombra'], ['guarda', 'cruzado', 'defesa-chute', 'sombra'],
+      ];
+      const ids = lessons[si % lessons.length].slice();
+      if (stage >= 1 && si % lessons.length === 1) ids.splice(2, 0, 'chute-baixo');
+      const items = ids.filter(id => can(id)).map(id => {
+        if (TIMED.has(id)) return { ex: id, sets: id === 'sombra' ? 2 + Math.min(1, stage) : sets, min: id === 'sombra' ? 45 + stage * 15 : 20 + stage * 5, max: id === 'sombra' ? 60 + stage * 15 : 30 + stage * 5, unit: 's', rest: 45 };
+        const it = { ex: id, sets, min: 6 + stage * 2, max: 8 + stage * 2, unit: 'reps', rest: 45 };
+        if (['jab', 'direto', 'cruzado', 'teep', 'joelhada', 'chute-baixo', 'defesa-chute'].includes(id)) it.side = true;
+        return it;
+      });
+      return { title: 'Muay Thai · Fundamentos ' + ['A', 'B', 'C'][si % 3] + ' · etapa ' + (stage + 1), kind: 'forca',
+        note: 'Pratique no ar, sem contato e em espaço livre. Aumenta gradualmente a duração e as repetições a cada 4 voltas; interrompa se sentir dor.', items };
+    };
 
     // Tempo estimado (segundos) de cada bloco, para a sessão caber no tempo escolhido contando aquecimento e alongamento
     // instrução em texto: usa o tempo escrito nela ("— 2 min"); a alternativa sentada da saúde dura 2 min; o resto, ~1 min
@@ -133,7 +149,7 @@
       if (keepCardio) { shrinkCardio(10); shrinkHiit(); }
       blocks.forEach(relabel); return blocks;
     };
-    const strength = (key, alt) => {
+    const strength = (key, alt, sessionIndex) => {
       const [name, pats] = TEMPL[key], used = new Set(), items = [];
       const skills = [];
       if (goal === 'habilidades') {
@@ -148,6 +164,7 @@
       }
       const regs = MOB.demand(skills.concat(items)); seedN++;
       const blocks = [aquec(regs), { title: name, kind: 'forca', items: skills.concat(items) }];
+      if (p.muaythai) { const mt = muayThai(sessionIndex || 0); if (mt.items.length) blocks.push(mt); }
       if ((goal === 'emagrecer' || goal === 'saude') && time >= 45 && days <= 3) blocks.push(goal === 'emagrecer' ? hiit() : cardio(false));
       blocks.push(flex(regs)); fit(blocks);
       return { name: name + (alt ? ' (variação)' : ''), duration: totalMin(blocks), blocks };
@@ -159,13 +176,19 @@
 
     const S_ = { 2: ['fullA', 'fullB'], 3: ['fullA', 'fullB', 'fullC'], 4: ['upper', 'lower', 'upper*', 'lower*'], 5: ['push', 'pull', 'legs', 'upper', 'lower'], 6: ['push', 'pull', 'legs', 'push*', 'pull*', 'legs*'] };
     let plan = S_[days].slice();
-    if (lvl === 1 && days >= 4) plan = ['fullA', 'fullB', 'fullC', 'fullA*', 'fullB*', 'fullC*'].slice(0, days); // iniciante: corpo todo rende mais
-    if (goal === 'emagrecer' || goal === 'saude') {
+    if (p.divisao === 'auto' && lvl === 1 && days >= 4) plan = ['fullA', 'fullB', 'fullC', 'fullA*', 'fullB*', 'fullC*'].slice(0, days); // iniciante: corpo todo rende mais
+    if (p.divisao === 'auto' && (goal === 'emagrecer' || goal === 'saude')) {
       const nCardio = goal === 'emagrecer' ? Math.floor(days / 2) : days >= 5 ? 2 : days >= 3 ? 1 : 0;
       const st = ['fullA', 'fullB', 'fullC', 'fullA*'].slice(0, days - nCardio); plan = [];
       for (let i = 0, c = 0; i < st.length; i++) { plan.push(st[i]); if (c < nCardio) plan.push(c++ % 2 === 0 ? 'cardio' : 'hiit'); }
     }
-    const sessions = plan.map(k => k === 'cardio' ? cardioSession(false) : k === 'hiit' ? cardioSession(true) : strength(k.replace('*', ''), k.endsWith('*')));
+    if (p.divisao === 'fullbody') plan = Array.from({ length: days }, (_, i) => ['fullA', 'fullB', 'fullC'][i % 3] + (i >= 3 ? '*' : ''));
+    if (p.divisao === 'grupos') {
+      const split = { 2: ['upper', 'lower'], 3: ['push', 'pull', 'legs'], 4: ['upper', 'lower', 'upper*', 'lower*'],
+        5: ['push', 'pull', 'legs', 'upper', 'lower'], 6: ['push', 'pull', 'legs', 'push*', 'pull*', 'legs*'] };
+      plan = split[days].slice();
+    }
+    const sessions = plan.map((k, si) => k === 'cardio' ? cardioSession(false) : k === 'hiit' ? cardioSession(true) : strength(k.replace('*', ''), k.endsWith('*'), si));
     if (p.plano === 'dias') U.autoDays(sessions.length).forEach((d, i) => { sessions[i].days = d; });
     const seen = {}; sessions.forEach(s => { seen[s.name] = (seen[s.name] || 0) + 1; if (seen[s.name] > 1) s.name += ' ' + seen[s.name]; });
 
@@ -182,6 +205,7 @@
     return {
       id: 'g-' + S.uid(), name: 'Treino ' + ({ saude: 'de saúde', emagrecer: 'para definir', hipertrofia: 'de hipertrofia', forca: 'de força', habilidades: 'de habilidades' }[goal]) + ' — ' + days + '×/semana',
       startDate: S.today(), rounds: 12, deloadRounds: [4, 8, 12], generated: true, sessions, mode: p.plano || 'fila',
+      suggestedMobility: p.flexGoal === 'evoluir' ? 'flex' : 'both', divisao: p.divisao || 'auto', muaythai: !!p.muaythai,
       phases: periodized ? [{ from: 1, to: 4, label: 'Fase 1 — base (mais repetições)', shift: 0 }, { from: 5, to: 8, label: 'Fase 2 — intensificação (mais carga, −2 reps)', shift: 2 }, { from: 9, to: 12, label: 'Fase 3 — pico (carga alta, −4 reps)', shift: 4 }] : undefined,
       tests: [{ id: 'peso', name: 'Peso', unit: 'kg', baseline: +p.peso || null, goal: '', lowerIsBetter: goal === 'emagrecer' || undefined },
         { id: 'flexoes', name: 'Flexões seguidas', unit: 'reps', baseline: p.flexoes === '' || p.flexoes == null ? null : +p.flexoes, goal: '' },

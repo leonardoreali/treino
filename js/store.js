@@ -115,7 +115,7 @@
   S.videoFor = exId => {
     const custom = S.state.videos[exId];
     if (custom === '') return null;
-    return custom || (S.ex(exId).video) || (window.VIDEOS || {})[exId] || null;
+    return custom || (S.ex(exId).video) || (S.ex(exId).videoUrl) || (window.VIDEOS || {})[exId] || null;
   };
   S.logsFor = exId => S.state.logs.filter(l => (l.items || []).some(i => i.ex === exId)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.t || 0) - (b.t || 0))
     .map(l => ({ log: l, item: l.items.find(i => i.ex === exId) }));

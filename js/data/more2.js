@@ -2,7 +2,7 @@
    mobilidade por região (quadril, ombros, tornozelos, coluna, punhos), descrições revisadas e correções.
    Mesmo formato de more.js: [id, nome, categoria, nível 1-5, como fazer, busca do vídeo, equipamentos, usa carga]. */
 (function () {
-  EQUIP.push({ id: 'superband', name: 'Elástico grande (super band)' });
+  if (!EQUIP.some(x => x.id === 'superband')) EQUIP.push({ id: 'superband', name: 'Elástico grande em loop (super band)' });
   const rows = [
     // ---------- POSTERIOR DE COXA (flexionar o joelho / dobrar o quadril) ----------
     ['hip-hinge-bastao', 'Dobradiça de quadril com bastão', 'pernas', 1, 'Cabo de vassoura encostado na cabeça, no meio das costas e no cóccix. Joelhos levemente dobrados, leve o quadril para trás até sentir a parte de trás da coxa, sem perder nenhum dos três pontos de contato, e volte.', 'hip hinge dowel drill tutorial'],

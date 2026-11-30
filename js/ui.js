@@ -29,9 +29,27 @@
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();
       const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
-      g.gain.setValueAtTime(0.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + ms / 1000);
+      o.type = 'square'; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.55, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + ms / 1000);
       o.start(); o.stop(ac.currentTime + ms / 1000);
+    } catch (e) {}
+  };
+  U.alarm = () => {
+    U.buzz([350, 110, 350, 110, 650]);
+    if (!S.cfg.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const start = ac.currentTime;
+      [0, 0.34, 0.68, 1.18].forEach((offset, i) => {
+        const osc = ac.createOscillator(), gain = ac.createGain();
+        osc.type = 'square'; osc.frequency.value = i === 3 ? 1320 : 980;
+        gain.gain.setValueAtTime(0.78, start + offset);
+        gain.gain.setValueAtTime(0.78, start + offset + 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + offset + 0.3);
+        osc.connect(gain); gain.connect(ac.destination); osc.start(start + offset); osc.stop(start + offset + 0.31);
+      });
+      if (window.MUSIC) MUSIC.duck();
     } catch (e) {}
   };
   U.buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
@@ -61,7 +79,7 @@
     U.$('.tb-label', bar).textContent = (T.kind === 'rest' ? 'Descanso' : 'Valendo') + ' — ' + T.label;
     U.$('.tb-fill', bar).style.width = Math.min(100, 100 * (1 - (T.end - now) / (T.total * 1000))) + '%';
     if (rem <= 3 && rem > 0 && T.last !== rem) { T.last = rem; U.beep(660, 110); }
-    if (rem <= 0) { const cb = T.onDone, total = T.total; U.beep(990, 600); U.buzz([200, 100, 200]); stopBar(); cb && cb(total); }
+    if (rem <= 0) { const cb = T.onDone, total = T.total; U.alarm(); stopBar(); cb && cb(total); }
   }
   function startBar(o) {
     stopBar();
@@ -101,9 +119,9 @@
     let ph = iPhase(), rem = Math.ceil((I.end - Date.now()) / 1000);
     if (rem <= 0) {
       I.idx++;
-      if (I.idx >= I.rounds * 2 - 1) { const cb = I.onDone; U.beep(990, 900); U.buzz([300, 100, 300]); iStop(); cb && cb(); return; }
+      if (I.idx >= I.rounds * 2 - 1) { const cb = I.onDone; U.alarm(); iStop(); cb && cb(); return; }
       ph = iPhase(); I.end = Date.now() + ph.dur * 1000; rem = ph.dur; I.last = null;
-      U.beep(ph.cls === 'work' ? 990 : 440, 400); U.buzz(200);
+      U.alarm();
     } else if (rem <= 3 && I.last !== rem) { I.last = rem; U.beep(660, 100); }
     const ov = U.$('#overlay');
     ov.className = 'overlay ' + ph.cls;
@@ -139,10 +157,12 @@
   U.videoHtml = exId => {
     const ex = S.ex(exId), id = S.videoFor(exId);
     let v;
-    if (!id) v = '<div class="novideo">Sem vídeo fixo para este exercício.</div>';
+    if (/^https:\/\/wger\.de\/media\/exercise-video\/[\w/-]+\.mp4$/.test(id || '')) v = '<video class="exercise-video" src="' + U.esc(id) + '" playsinline controls autoplay muted loop preload="metadata"></video>';
+    else if (!id) v = '<div class="novideo">Sem vídeo fixo para este exercício.</div>';
     else if (location.protocol === 'file:') v = '<a class="thumb" target="_blank" rel="noopener" href="https://www.youtube.com/shorts/' + id + '"><img alt="" src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg"><span>▶ Abrir no YouTube</span></a>';
-    else v = '<div class="' + ((window.VIDEO_WIDE || {})[exId] && !S.state.videos[exId] ? 'vid-wide' : 'short') + '"><iframe src="https://www.youtube-nocookie.com/embed/' + id + '?playsinline=1&rel=0&modestbranding=1' + (S.cfg.autoVideo !== false ? '&autoplay=1&mute=1' : '') + '" title="Vídeo do exercício" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
-    return v + '<div class="vid-links">' + (id ? '<a target="_blank" rel="noopener" href="https://www.youtube.com/shorts/' + id + '">⛶ Abrir no YouTube / tela cheia</a>' : '') + '<a target="_blank" rel="noopener" href="' + U.searchUrl(ex) + '">🔎 Buscar outros tutoriais</a>' +
+    else { const ytHost = S.cfg.youtubeSession === false ? 'www.youtube-nocookie.com' : 'www.youtube.com'; v = '<div class="' + ((window.VIDEO_WIDE || {})[exId] && !S.state.videos[exId] ? 'vid-wide' : 'short') + '"><iframe src="https://' + ytHost + '/embed/' + id + '?playsinline=1&rel=0&modestbranding=1' + (S.cfg.autoVideo !== false ? '&autoplay=1&mute=1' : '') + '" title="Vídeo do exercício" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'; }
+    const direct = /^https:\/\/wger\.de\/media\/exercise-video\/[\w/-]+\.mp4$/.test(id || '');
+    return v + '<div class="vid-links">' + (direct ? '<a target="_blank" rel="noopener" href="' + U.esc(id) + '">↗ Abrir vídeo do wger</a>' : id ? '<a target="_blank" rel="noopener" href="https://www.youtube.com/shorts/' + id + '">⛶ Abrir no YouTube / tela cheia</a>' : '') + '<a target="_blank" rel="noopener" href="' + U.searchUrl(ex) + '">🔎 Buscar outros tutoriais</a>' +
       (S.cfg.ytKey ? '<button class="link" data-a="video-pick" data-ex="' + U.esc(exId) + '">Escolher vídeo</button>' : '') +
       '<button class="link" data-a="video-change" data-ex="' + U.esc(exId) + '">' + (S.cfg.ytKey ? 'Colar link' : 'Trocar vídeo') + '</button></div>';
   };
@@ -152,6 +172,10 @@
       (ex.pat && window.PATTERNS ? '<span class="tag">' + U.esc(PATTERNS[ex.pat]) + '</span>' : '') + (ex.reg && window.REGIONS ? '<span class="tag">' + U.esc(REGIONS[ex.reg]) + '</span>' : '') + (ex.uni ? '<span class="tag">Unilateral</span>' : '') + (ex.mod && window.MODALITIES ? '<span class="tag">' + U.esc(MODALITIES[ex.mod]) + '</span>' : '') + '</div>' +
       (ex.sup ? '<div class="warn-box">⚠️ <b>Exige supervisão.</b> Treine só com professor ou alguém experiente segurando (spotter), em colchão grosso ou estrutura de ginástica. O app nunca coloca este exercício sozinho nos treinos.</div>' : '') +
       U.videoHtml(exId) + '<p>' + U.esc(ex.how) + '</p>' +
+      (ex.source ? '<p class="small muted">Base wger · texto em ' + (ex.sourceLanguage === 'pt' ? 'português' : 'inglês') +
+        (ex.sourceAuthor ? ' · autoria: ' + U.esc(ex.sourceAuthor) : '') + ' · <a target="_blank" rel="noopener" href="' + U.esc(ex.source) + '">fonte</a>' +
+        (ex.sourceLicense ? ' · <a target="_blank" rel="noopener" href="' + U.esc(ex.sourceLicense) + '">licença</a>' : '') +
+        (ex.videoUrl ? ' · vídeo: ' + U.esc(ex.videoAuthor || 'wger') + (ex.videoLicense ? ' (<a target="_blank" rel="noopener" href="' + U.esc(ex.videoLicense) + '">licença</a>)' : '') : '') + '</p>' : '') +
       ((ex.joints || (window.jointsOf && jointsOf(ex)) || []).length && window.JOINTS ? '<p class="small muted"><b>Articulações exigidas:</b> ' + (ex.joints || jointsOf(ex)).map(j => JOINTS[j]).join(', ') + (/^c-/.test(ex.id) && !Array.isArray(ex.jointsManual) ? ' <i>(exercício criado antes da escolha de articulações: o app considera todas)</i>' : '') + '</p>' : '') +
       (ex.dose ? '<p class="small"><b>Dose recomendada:</b> ' + U.fmtRange(ex.dose) + (ex.mod === 'estatica' ? ' · no fim do treino ou em dia separado' : ex.mod === 'ativa' ? ' · serve de aquecimento' : '') + '</p>' : '') +
       (ex.warn ? '<div class="warn-box"><span aria-hidden="true">⚠️</span> <span>' + U.esc(ex.warn) + '</span></div>' : '') +

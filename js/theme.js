@@ -8,7 +8,7 @@
   // e 2 por minuto de cardio. A cada 1000 XP sobe um nível.
   U.xpOf = l => (l.type === 'session' ? (l.partial ? 25 : 50) : 15) + (l.items || []).reduce((b, i) => b + (i.unit === 'min' ? i.sets[0] * 2 : i.sets.length * 10), 0);
   U.xp = () => S.state.logs.reduce((a, l) => a + U.xpOf(l), 0);
-  U.thumb = exId => { const id = S.videoFor(exId); return id ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : ''; };
+  U.thumb = exId => { const id = S.videoFor(exId); return id && !/^https?:/.test(id) ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : ''; };
   // Dias seguidos com qualquer atividade (treino, parcial ou alongamento).
   function streak() {
     const days = new Set(S.state.logs.map(l => l.date)), d = new Date(); let n = 0;

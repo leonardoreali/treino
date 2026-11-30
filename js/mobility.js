@@ -48,11 +48,18 @@
   // ---------- no gerador ----------
   MOB.warmup = (regions, ctx) => withCaution(MOB.pick({ regions, mod: 'ativa', n: ctx.n || 3, maxLvl: Math.min(2, ctx.lvl + 1), can: ctx.can, seed: ctx.seed }).map(x => MOB.item(x, 'warm')), ctx.limits);
   MOB.cooldown = (regions, ctx) => {
-    const n = ctx.time <= 30 ? 3 : ctx.time <= 45 ? 4 : 5, used = new Set();
+    const n = ctx.flexGoal === 'evoluir' ? (ctx.time <= 30 ? 5 : 7) : (ctx.time <= 30 ? 3 : ctx.time <= 45 ? 4 : 5), used = new Set();
     const st = MOB.pick({ regions, mod: 'estatica', n, maxLvl: ctx.lvl + 1, can: ctx.can, seed: ctx.seed, used });
-    const fin = ctx.goal === 'habilidades' || ctx.lvl >= 2 ? MOB.pick({ regions: regions.slice(0, 2), mod: 'final', n: 1, maxLvl: ctx.lvl + 1, can: ctx.can, seed: ctx.seed, used }) : [];
+    const fin = ctx.flexGoal === 'evoluir' ? MOB.pick({ regions: regions.slice(0, 2), mod: 'final', n: ctx.lvl >= 2 ? 2 : 1, maxLvl: ctx.lvl + 1, can: ctx.can, seed: ctx.seed, used }) : [];
     const items = withCaution(fin.concat(st).map(x => MOB.item(x)), ctx.limits), mins = Math.max(5, Math.round(items.reduce((a, it) => a + it.sets * (it.unit === 's' ? it.max : it.max * 4) * (it.side ? 2 : 1), 0) / 60));
     return { title: 'Volta à calma: alongamento (' + mins + ' min)', kind: 'check', note: 'Foco: ' + regions.slice(0, 3).map(r => REGIONS[r].toLowerCase()).join(', ') + '. Alongamento estático fica no fim do treino: antes de força ou salto ele pode diminuir o rendimento.', items };
+  };
+  MOB.forSession = (items, mode, ctx) => {
+    if (!mode || mode === 'none') return [];
+    const regions = MOB.demand(items || []), out = [];
+    if (mode === 'warm' || mode === 'both' || mode === 'flex') out.push({ title: 'Aquecimento', kind: 'check', items: MOB.warmup(regions, Object.assign({}, ctx, { n: ctx.time <= 30 ? 2 : 3 })) });
+    if (mode === 'stretch' || mode === 'both' || mode === 'flex') out.push(MOB.cooldown(regions, Object.assign({}, ctx, { flexGoal: mode === 'flex' ? 'evoluir' : 'alongar' })));
+    return out.filter(b => b.items && b.items.length);
   };
 
   // ---------- rotinas avulsas ----------

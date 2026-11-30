@@ -21,6 +21,9 @@
       '<label>Dias por semana ' + sel('f-dias', { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' }, p.dias || 3) + '</label>' +
       '<label>Tempo por treino ' + sel('f-tempo', { 30: '30 min', 45: '45 min', 60: '60 min' }, p.tempo || 45) + '</label>' +
       '<label class="wide">Como quer seguir o treino ' + sel('f-plano', { fila: 'Em fila: continuo de onde parei', dias: 'Dias fixos da semana', livre: 'Livre: escolho A, B ou C na hora' }, p.plano || 'fila') + '</label>' +
+      '<label class="wide">Divisão da musculação ' + sel('f-divisao', { auto: 'Automática, conforme meu objetivo', fullbody: 'Corpo todo em todos os treinos', grupos: 'Divisão por grupos musculares' }, p.divisao || 'auto') + '</label>' +
+      '<label class="wide">Trilha de arte marcial ' + sel('f-muaythai', { nao: 'Não incluir', sim: 'Incluir fundamentos de Muay Thai' }, p.muaythai ? 'sim' : 'nao') + '</label>' +
+      '<label class="wide">Objetivo de flexibilidade ' + sel('f-flexgoal', { alongar: 'Só alongar e manter a mobilidade', evoluir: 'Quero evoluir a flexibilidade' }, p.flexGoal || 'alongar') + '</label>' +
       '<label class="wide">Onde treina ' + sel('f-local', { casa: 'Em casa / ao ar livre', academia: 'Academia', misto: 'Os dois' }, p.local || 'casa') + '</label>' +
       (aluno ? '<label class="wide">Equipamentos disponíveis ' + sel('f-kit', KITS, p.kit || 'casa') + '</label>' : '') +
       '<label>Flexões seguidas ' + num('f-flexoes', p.flexoes, 'opcional') + '</label><label>Barras seguidas ' + num('f-barras', p.barras, 'opcional') + '</label>' +
@@ -31,7 +34,7 @@
   function read(p) {
     const v = c => (U.$('.' + c) || {}).value, n = c => v(c) === '' || v(c) == null ? '' : Number(v(c));
     Object.assign(p, { nome: (v('f-nome') || '').trim(), idade: n('f-idade'), sexo: v('f-sexo'), altura: n('f-altura'), peso: n('f-peso'), objetivo: v('f-objetivo'), nivel: +v('f-nivel'), dias: +v('f-dias'), tempo: +v('f-tempo'),
-      local: v('f-local'), plano: v('f-plano') || 'fila', lesao: v('f-lesao') || 'n', flexoes: n('f-flexoes'), barras: n('f-barras'), limit: [...document.querySelectorAll('.f-limit:checked')].map(x => x.value), obs: (v('f-obs') || '').trim(), t: Date.now() });
+      local: v('f-local'), plano: v('f-plano') || 'fila', divisao: v('f-divisao') || 'auto', muaythai: v('f-muaythai') === 'sim', flexGoal: v('f-flexgoal') || 'alongar', lesao: v('f-lesao') || 'n', flexoes: n('f-flexoes'), barras: n('f-barras'), limit: [...document.querySelectorAll('.f-limit:checked')].map(x => x.value), obs: (v('f-obs') || '').trim(), t: Date.now() });
     if (U.$('.f-fone')) { p.fone = v('f-fone').trim(); p.kit = v('f-kit'); }
     return p;
   }
@@ -65,7 +68,9 @@
     const pv = PE.preview; if (!pv) return '<div class="empty">Nada para mostrar. <a href="#perfil">Voltar ao perfil</a></div>';
     const p = pv.prog, al = pv.alunoId && (S.state.alunos || []).find(a => a.id === pv.alunoId);
     return '<h1>Treino sugerido</h1><div class="card hl"><h2>' + e(p.name) + '</h2>' + (al ? '<div class="muted">Para: ' + e(al.nome) + '</div>' : '') + '<p class="pre small">' + e(p.notes[0].text) + '</p></div>' +
-      '<div class="card"><b>Aquecimento e flexibilidade</b><p class="muted small">O treino sugeriu estes exercícios. Marque se quer incluí-los; você pode conferir ou trocar cada vídeo antes de começar.</p><label class="chk"><input type="checkbox" id="pv-mob"><span>Incluir aquecimento e flexibilidade sugeridos</span></label></div>' +
+      '<div class="card"><label><b>Aquecimento e flexibilidade</b><select id="pv-mob">' +
+        [['none', 'Não incluir'], ['warm', 'Aquecimento adaptado a cada sessão'], ['stretch', 'Alongamento leve ao fim'], ['both', 'Aquecimento e alongamento leve'], ['flex', 'Aquecimento e flexibilidade progressiva']].map(([v, n]) => '<option value="' + v + '"' + ((p.mobilityMode || p.suggestedMobility || 'both') === v ? ' selected' : '') + '>' + n + '</option>').join('') +
+        '</select></label><p class="muted small">A escolha fica salva no programa. O aquecimento e os alongamentos são escolhidos pelas articulações exigidas em cada sessão; a opção progressiva inclui trabalho para ganhar amplitude.</p></div>' +
       p.sessions.map((s, i) => '<div class="card"><b>Sessão ' + (i + 1) + '</b> — ' + e(s.name) + ' <span class="muted small">~' + s.duration + ' min</span>' +
         s.blocks.map(b => '<h4>' + e(b.title) + '</h4><ul class="plain small">' + (b.items || []).map(it => { const id = it.text ? '' : W.resolve(it, '', ''); return '<li>' + (id ? '<span class="ex-name" data-a="exercise" data-ex="' + e(id) + '">' + e(S.ex(id).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span> <button class="ghost" data-a="video" data-ex="' + e(id) + '">▶</button>' : e(it.text || '')) + '</li>'; }).join('') +
           (b.kind === 'cardio' ? '<li>' + b.min + '–' + b.max + ' min — ' + e(b.note) + '</li>' : '') + (b.options || []).map(o => '<li>' + e(o.name) + ': ' + e(o.labels.join(' → ')) + '</li>').join('') + '</ul>').join('') +
@@ -75,15 +80,29 @@
   };
   A['pv-save'] = () => {
     const pv = PE.preview, p = pv.prog; PE.preview = null;
-    const includeMob = !!(U.$('#pv-mob') && U.$('#pv-mob').checked);
-    p.mobilityOptIn = includeMob ? [...new Set(p.sessions.flatMap(s => s.blocks.filter(b => /aquec|mobilidade|alongamento|flexibilidade|volta à calma/i.test(b.title || '')).map(b => b.title)))] : [];
-    p.sessions.forEach(s => { if (!includeMob) s.blocks = s.blocks.filter(b => !/aquecimento|mobilidade ativa|volta à calma|alongamento|flexibilidade/i.test(b.title || '')); });
+    const mobilityMode = (U.$('#pv-mob') || {}).value || 'none';
+    p.mobilityMode = mobilityMode; p.mobilityOptIn = mobilityMode !== 'none';
+    p.sessions.forEach(s => { s.blocks = s.blocks.filter(b => {
+      if (!/aquec|mobilidade|alongamento|flexibilidade|volta à calma/i.test(b.title || '')) return true;
+      if (/aquec|mobilidade ativa/i.test(b.title || '')) return ['warm', 'both', 'flex'].includes(mobilityMode);
+      return ['stretch', 'both', 'flex'].includes(mobilityMode);
+    }); });
     S.state.programs[p.id] = p; S.state.pos[p.id] = 0;
     if (pv.alunoId) { p.alunoId = pv.alunoId; S.save(); location.hash = '#aluno'; U.toast('Treino salvo na ficha. Use "Enviar" para mandar pelo WhatsApp.'); }
     else { S.state.activeProgram = p.id; S.save(); location.hash = '#hoje'; U.toast('Treino ativado!'); }
   };
   A['w-new-routine'] = () => {
-    const profile = Object.assign({}, S.state.profile || {}), best = ids => Math.max(0, ...ids.flatMap(id => S.logsFor(id).flatMap(h => h.item.sets.map(Number))));
+    const profile = S.state.profile || {};
+    U.modal('<h2>Montar o próximo ciclo</h2><p class="muted">A nova rotina usa seus registros e aumenta o desafio. Você pode trocar a divisão agora.</p>' +
+      '<label>Divisão ' + '<select id="cycle-split">' + [['auto', 'Automática'], ['fullbody', 'Corpo todo em todos os treinos'], ['grupos', 'Divisão por grupos musculares']].map(([v, n]) => '<option value="' + v + '"' + ((profile.divisao || 'auto') === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+      '<label>Muay Thai ' + '<select id="cycle-muay"><option value="nao"' + (profile.muaythai ? '' : ' selected') + '>Não incluir</option><option value="sim"' + (profile.muaythai ? ' selected' : '') + '>Incluir fundamentos</option></select></label>' +
+      '<button class="btn block" data-a="cycle-create">Criar próximo ciclo</button>');
+  };
+  A['cycle-create'] = () => {
+    const profile = Object.assign({}, S.state.profile || {});
+    profile.divisao = U.$('#cycle-split').value; profile.muaythai = U.$('#cycle-muay').value === 'sim';
+    S.state.profile = Object.assign({}, S.state.profile || {}, { divisao: profile.divisao, muaythai: profile.muaythai }); S.save();
+    const best = ids => Math.max(0, ...ids.flatMap(id => S.logsFor(id).flatMap(h => h.item.sets.map(Number))));
     const pushBest = best(['flexao', 'flexao-inclinada', 'flexao-joelhos']), pullBest = best(['barra-pronada', 'chin-up']);
     if (pushBest) profile.flexoes = Math.max(+profile.flexoes || 0, pushBest);
     if (pullBest) profile.barras = Math.max(+profile.barras || 0, pullBest);

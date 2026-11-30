@@ -145,7 +145,9 @@
   }
   const cnt = n => ' <span class="cnt">' + n + '</span>';
   V.biblioteca = () => { const all = S.allExercises(), inCat = all.filter(x => !ui.libCat || x.cat === ui.libCat); return '<div class="row between"><h1>Biblioteca</h1><button class="btn small" data-a="lib-new">+ Exercício</button></div>' +
-    '<p class="muted small lib-total"><b>' + all.length + '</b> exercícios no total' + ((S.state.customEx || []).length ? ' (<b>' + S.state.customEx.length + '</b> criados por você)' : '') + '. <a href="#" data-a="lib-stats">Ver a lista por categoria</a></p><input id="lib-q" type="search" placeholder="Buscar exercício…" value="' + e(ui.libQ) + '">' +
+    '<p class="muted small lib-total"><b>' + all.length + '</b> exercícios no total' + ((S.state.customEx || []).length ? ' (<b>' + S.state.customEx.length + '</b> criados por você)' : '') + '. <a href="#" data-a="lib-stats">Ver a lista por categoria</a></p>' +
+    (window.WGER_IMPORTED_COUNT ? '<p class="muted small">Inclui ' + WGER_IMPORTED_COUNT + ' exercícios da base wger. O idioma aparece na ficha; os créditos, fontes e licenças individuais estão em cada exercício. <a target="_blank" rel="noopener" href="https://wger.de/">Conhecer o wger</a>.</p>' : '') +
+    '<input id="lib-q" type="search" placeholder="Buscar exercício…" value="' + e(ui.libQ) + '">' +
     '<div class="chips">' + [['', 'Tudo']].concat(Object.entries(CATEGORIES)).map(c => '<button data-a="lib-cat" data-c="' + c[0] + '" class="' + (ui.libCat === c[0] ? 'on' : '') + '">' + c[1] + cnt(c[0] ? all.filter(x => x.cat === c[0]).length : all.length) + '</button>').join('') + '</div>' +
     '<div class="chips">' + LEVELS.map((l, i) => '<button data-a="lib-lvl" data-l="' + i + '" class="' + (ui.libLvl === i ? 'on' : '') + '">' + (l || 'Todos os níveis') + cnt(i ? inCat.filter(x => x.level === i).length : inCat.length) + '</button>').join('') + '<button data-a="lib-own" class="' + (ui.libOwn ? 'on' : '') + '">🏠 Só com meu equipamento</button><button data-a="lib-sup" class="' + (ui.libSup ? 'on' : '') + '">🛡️ Sem os que exigem supervisão' + cnt(inCat.filter(x => !x.sup).length) + '</button></div>' +
     '<div class="lib-filters"><label>Padrão de movimento <select id="lib-pat"><option value="">Todos' + '</option>' + Object.entries(PATTERNS).map(p => '<option value="' + p[0] + '"' + (ui.libPat === p[0] ? ' selected' : '') + '>' + p[1] + ' (' + inCat.filter(x => x.pat === p[0]).length + ')</option>').join('') + '</select></label>' +
@@ -284,7 +286,8 @@
   A['prog-new'] = () => { ui.draft = { name: 'Meu treino', rounds: 12, flex: false, sessions: [{ name: 'Sessão 1', items: [] }] }; APP.render(); };
   A['prog-edit'] = d => {
     const p = S.state.programs[d.id];
-    ui.draft = { id: p.id, name: p.name, rounds: p.rounds, flex: false, keep: p, sessions: p.sessions.map((s, si) => ({ name: s.name,
+    ui.draft = { id: p.id, name: p.name, rounds: p.rounds, flex: false, keep: p,
+      mobilityMode: p.mobilityMode || (p.mobilityOptIn === true || (Array.isArray(p.mobilityOptIn) && p.mobilityOptIn.length) ? 'both' : 'none'), sessions: p.sessions.map((s, si) => ({ name: s.name,
       items: s.blocks.filter(b => b.kind === 'forca').flatMap((b, bi) => b.items.map(it => Object.assign({}, it, { name: S.ex(W.resolve(it, p.id, 'x')).name }))) })) };
     if (p.sessions.some(s => s.blocks.some(b => b.kind !== 'forca'))) U.toast('Editando só os exercícios de força; aquecimento, cardio e alongamento são mantidos.');
     if (location.hash !== '#programa') location.hash = '#programa'; else APP.render();
@@ -322,7 +325,9 @@
       '<datalist id="ex-names">' + S.allExercises().map(x => '<option value="' + e(x.name) + '">').join('') + '</datalist>' +
       '<div class="card"><label>Nome do programa <input id="ed-name" value="' + e(d.name) + '"></label><div class="row wrap"><label>Voltas (repetições da sequência) <input id="ed-rounds" type="number" min="1" value="' + d.rounds + '"></label>' +
       '<label>Voltas leves, com metade das séries (ex.: 4, 8, 12) <input id="ed-deload" value="' + e((d.deload || (d.keep && d.keep.deloadRounds) || []).join(', ')) + '"></label></div>' +
-      (d.keep ? '' : '<label class="chk"><input type="checkbox" id="ed-flex"' + (d.flex ? ' checked' : '') + '><span>Incluir aquecimento e flexibilidade</span></label>' + (() => { const base = DEFAULT_PROGRAM.sessions[0].blocks, chosen = [base[0], base[base.length - 1]]; return '<details class="card"><summary>Ver os exercícios sugeridos para esses blocos</summary><p class="muted small">Eles só entram no programa se você marcar a opção acima.</p>' + chosen.map(b => '<h4>' + e(b.title) + '</h4><ul class="plain small">' + b.items.map(it => it.text ? '<li>' + e(it.text) + '</li>' : '<li><span class="ex-name" data-a="exercise" data-ex="' + e(it.ex) + '">' + e(S.ex(it.ex).name) + '</span> <span class="muted">' + U.fmtRange(it) + '</span> <button class="ghost" data-a="video" data-ex="' + e(it.ex) + '">▶</button></li>').join('') + '</ul>').join('') + '</details>'; })()) + '</div>' +
+      '<div class="card"><label>Mobilidade e flexibilidade no programa <select id="ed-mob">' +
+        [['none', 'Não incluir'], ['warm', 'Aquecimento em cada sessão'], ['stretch', 'Alongamento leve ao fim'], ['both', 'Aquecimento e alongamento leve'], ['flex', 'Aquecimento e flexibilidade progressiva']].map(([v, n]) => '<option value="' + v + '"' + ((d.mobilityMode || (d.flex ? 'both' : 'none')) === v ? ' selected' : '') + '>' + n + '</option>').join('') +
+        '</select></label><p class="muted small">Os blocos são escolhidos para as articulações usadas em cada sessão e ficam salvos no programa; não perguntarei de novo ao iniciar o treino.</p></div></div>' +
       ((d.logs && d.logs.length) || (d.tests && d.tests.length) || d.sameAs ? '<div class="card hl"><h2>Seus dados no PDF</h2>' +
         '<ul class="plain small">' + (d.startDate ? '<li>Início do programa: <b>' + U.fmtDate(d.startDate) + '</b></li>' : '') +
         (d.tests || []).map(t => '<li>Teste — ' + e(t.name) + ': <b>' + (t.baseline != null ? t.baseline + U.unit(t.unit) : 'a medir') + '</b>' + (t.goal ? ' → meta ' + e(t.goal) : '') + '</li>').join('') +
@@ -348,7 +353,7 @@
   function readDraft() {
     const d = ui.draft;
     d.name = U.$('#ed-name').value.trim() || 'Meu treino'; d.rounds = Math.max(1, +U.$('#ed-rounds').value || 1);
-    if (U.$('#ed-flex')) d.flex = U.$('#ed-flex').checked;
+    if (U.$('#ed-mob')) { d.mobilityMode = U.$('#ed-mob').value; d.flex = d.mobilityMode !== 'none'; }
     if (U.$('#ed-data')) d.useData = U.$('#ed-data').checked;
     if (U.$('#ed-only')) d.onlyData = U.$('#ed-only').checked;
     d.deload = U.$('#ed-deload').value.split(/[^\d]+/).map(Number).filter(n => n > 0);
@@ -433,23 +438,30 @@
       if (i.skill && S.skill(i.skill) && S.skill(i.skill).steps.some(st => st.ex === ex.id)) { o.skill = i.skill; }
       return o;
     });
+    const profile = S.state.profile || {}, mobilityMode = d.mobilityMode || (d.flex ? 'both' : 'none');
+    const mobilityBlocks = (items, si) => MOB.forSession(items.map(it => ({ ex: it.ex, skill: it.skill })), mobilityMode, {
+      lvl: Math.max(1, Math.min(3, +profile.nivel || 1)), goal: profile.objetivo || 'saude', flexGoal: profile.flexGoal || 'alongar',
+      time: +profile.tempo || 45, seed: si + 1, limits: profile.limit || [],
+      can: ex => !MOB.avoidFor(profile.limit || []).has(ex) && !S.missing(ex).length,
+    });
     let prog;
     if (d.keep) { // mantém blocos que não são de força; substitui os de força pelo editado
       prog = JSON.parse(JSON.stringify(d.keep)); prog.name = d.name; prog.rounds = d.rounds; prog.deloadRounds = d.deload || [];
+      prog.mobilityMode = d.mobilityMode || 'none'; prog.mobilityOptIn = prog.mobilityMode !== 'none';
       prog.sessions = d.sessions.map((s, si) => {
-        const old = d.keep.sessions[si], items = toItems(s);
-        if (!old) return { name: s.name, blocks: [{ title: s.name, kind: 'forca', items }] };
-        const o = JSON.parse(JSON.stringify(old)); o.name = s.name; let used = false;
-        o.blocks = o.blocks.filter(b => { if (b.kind !== 'forca') return true; if (used) return false; used = true; b.items = items; return true; });
-        if (!used && items.length) o.blocks.push({ title: s.name, kind: 'forca', items });
+        const old = d.keep.sessions[si], items = toItems(s), mob = mobilityBlocks(items, si), warm = mob.filter(b => /aquec|mobilidade ativa/i.test(b.title)), stretch = mob.filter(b => !/aquec|mobilidade ativa/i.test(b.title));
+        const force = items.length ? [{ title: s.name, kind: 'forca', items }] : [];
+        if (!old) return { name: s.name, blocks: warm.concat(force, stretch) };
+        const o = JSON.parse(JSON.stringify(old)); o.name = s.name;
+        const keep = o.blocks.filter(b => b.kind !== 'forca' && !/aquec|mobilidade|alongamento|flexibilidade|volta à calma/i.test(b.title || ''));
+        o.blocks = warm.concat(force, keep, stretch);
         return o;
       });
       delete S.state.swaps[id];
     } else {
-      const base = DEFAULT_PROGRAM.sessions[0].blocks, aq = base[0], fx = base[base.length - 1];
-      prog = { id, name: d.name, rounds: d.rounds, startDate: S.today(), deloadRounds: d.deload || [], mobilityOptIn: !!d.flex, tests: JSON.parse(JSON.stringify(DEFAULT_PROGRAM.tests)), notes: [],
-        sessions: d.sessions.filter(hasWork).map(s => { const x = extraBlocks(s), items = toItems(s);
-          return { name: s.name, blocks: (d.flex ? [JSON.parse(JSON.stringify(aq))] : []).concat(x.c, items.length ? [{ title: s.name, kind: 'forca', items }] : [], x.i, d.flex ? [JSON.parse(JSON.stringify(fx))] : []) }; }) };
+      prog = { id, name: d.name, rounds: d.rounds, startDate: S.today(), deloadRounds: d.deload || [], mobilityOptIn: mobilityMode !== 'none', mobilityMode, tests: JSON.parse(JSON.stringify(DEFAULT_PROGRAM.tests)), notes: [],
+        sessions: d.sessions.filter(hasWork).map((s, si) => { const x = extraBlocks(s), items = toItems(s), mob = mobilityBlocks(items, si);
+          return { name: s.name, blocks: mob.filter(b => /aquec|mobilidade ativa/i.test(b.title)).concat(x.c, items.length ? [{ title: s.name, kind: 'forca', items }] : [], x.i, mob.filter(b => !/aquec|mobilidade ativa/i.test(b.title))) }; }) };
       if (!prog.sessions.length) return U.toast('Adicione pelo menos um exercício.');
       S.state.pos[id] = 0;
     }
@@ -496,7 +508,7 @@
       '<p class="muted small"><b>Desligar</b> esquece o token só aqui: o backup na nuvem e os outros aparelhos continuam. <b>Apagar backup na nuvem</b> exclui o Gist; os dados deste aparelho ficam. Para invalidar o token em todo lugar, revogue no GitHub.</p>' : '') + '</div>' +
     '<div class="card"><h2>Idioma · Language · Idioma</h2>' + I18N.picker() + '</div>' +
     V.themeCard() +
-    '<div class="card"><h2>Meus equipamentos</h2><p class="muted">Marque o que você tem. O app avisa quando um exercício pede algo que falta, e a Biblioteca pode filtrar só o que dá para fazer.</p>' +
+    '<div class="card"><h2>Meus equipamentos</h2><p class="muted">Marque o que você tem. O app avisa quando um exercício pede algo que falta, e a Biblioteca pode filtrar só o que dá para fazer. Elástico curto (mini loop), faixa longa e super band são opções diferentes; marcar um não libera exercícios dos outros tipos.</p>' +
     S.allEquip().map(q => '<label class="chk"><input type="checkbox" data-equip="' + e(q.id) + '"' + (S.owned().includes(q.id) ? ' checked' : '') + '><span class="grow">' + e(q.name) + '</span>' +
       (q.id.startsWith('q-') ? '<button class="link danger" data-a="equip-del" data-id="' + e(q.id) + '">remover</button>' : '') + '</label>').join('') +
     '<div class="row"><input id="equip-new" class="grow" placeholder="Novo equipamento (ex.: halteres 10 kg)" aria-label="Novo equipamento"><button class="btn small" data-a="equip-add">Adicionar</button></div></div>' +
@@ -509,7 +521,9 @@
     '<div class="card"><h2>Backup manual</h2><p class="muted">Baixe um arquivo com tudo (treinos, programas, medidas) ou restaure um backup. Antes de restaurar, o app guarda uma cópia do que está aqui.</p><div class="row wrap"><button class="btn" data-a="backup">⬇ Baixar backup</button>' +
     '<label class="btn ghosty">⬆ Restaurar backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div>' +
     (S.previous() ? '<p class="small">Cópia anterior guardada em ' + new Date(S.previous().d).toLocaleString((window.I18N && I18N.locale || 'pt-BR'), { dateStyle: 'short', timeStyle: 'short' }) + '. <button class="link" data-a="undo-restore">Voltar para ela</button></p>' : '') + '</div>' +
-    '<div class="card"><h2>Preferências</h2><label class="chk"><input type="checkbox" id="snd"' + (S.cfg.sound ? ' checked' : '') + '><span>Sons dos timers</span></label><label class="chk"><input type="checkbox" id="auto-video"' + (S.cfg.autoVideo !== false ? ' checked' : '') + '><span>Reproduzir vídeos automaticamente durante cada exercício (padrão)</span></label></div>' +
+    '<div class="card"><h2>Preferências</h2><label class="chk"><input type="checkbox" id="snd"' + (S.cfg.sound ? ' checked' : '') + '><span>Alarmes mais fortes e vibração dos timers</span></label><p class="muted small">O app toca uma sequência mais longa e vibra no fim do descanso. O volume de outro aplicativo de música é controlado pelo celular.</p>' +
+    '<label class="chk"><input type="checkbox" id="auto-video"' + (S.cfg.autoVideo !== false ? ' checked' : '') + '><span>Reproduzir vídeos automaticamente durante cada exercício (padrão)</span></label>' +
+    '<label class="chk"><input type="checkbox" id="youtube-session"' + (S.cfg.youtubeSession !== false ? ' checked' : '') + '><span>Usar minha sessão do YouTube (pode reconhecer o Premium conectado)</span></label><p class="muted small">O YouTube decide se exibe anúncios; o app não consegue removê-los. Para tentar evitar anúncios, use uma conta Premium conectada no mesmo navegador. Desative esta opção para usar o player sem cookies.</p></div>' +
     INSTALL.card() +
     '<div class="card"><h2>Zona de perigo</h2><button class="btn danger ghosty" data-a="reset">Apagar todos os dados deste aparelho</button></div>';
   A['sync-connect'] = async () => { S.cfg.token = U.$('#tok').value.trim(); S.saveCfg(); if (!S.cfg.token) return U.toast('Cole o token primeiro.'); await S.sync(); APP.render(); };
@@ -518,7 +532,10 @@
     if (!S.cfg.ytKey) return U.toast('Chave removida.');
     try { await U.ytSearch('push up shorts'); U.toast('Chave funcionando!'); } catch (err) { U.toast('A chave não funcionou: ' + err.message); }
   };
-  document.addEventListener('change', ev => { if (ev.target.id === 'auto-video') { S.cfg.autoVideo = ev.target.checked; S.saveCfg(); if (S.current) APP.render(); } });
+  document.addEventListener('change', ev => {
+    if (ev.target.id === 'auto-video') { S.cfg.autoVideo = ev.target.checked; S.saveCfg(); if (S.current) APP.render(); }
+    if (ev.target.id === 'youtube-session') { S.cfg.youtubeSession = ev.target.checked; S.saveCfg(); if (S.current) APP.render(); }
+  });
   A['sync-off'] = () => { if (!confirm('Desligar a sincronização neste aparelho? O backup na nuvem e os outros aparelhos continuam como estão.')) return; S.disconnect(); APP.render(); U.toast('Sincronização desligada neste aparelho.'); };
   A['sync-del'] = async () => {
     if (!confirm('Apagar o backup da nuvem (o Gist no GitHub)? Os dados deste aparelho ficam, mas os outros aparelhos param de sincronizar. Não dá para desfazer.')) return;
