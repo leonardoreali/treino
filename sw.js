@@ -1,7 +1,7 @@
 /* Service worker: o app abre sem internet e só troca de versão quando a pessoa aceita.
    Ao publicar mudanças, aumente VERSION: a versão nova é baixada inteira em segundo plano e fica esperando;
    o app mostra "Nova versão disponível" e só troca quando a pessoa toca em Atualizar (nunca no meio de um treino). */
-const VERSION = 'treino-v28';
+const VERSION = 'treino-v29';
 const RUNTIME = 'treino-bibliotecas';
 const SHELL = [
   './',
@@ -43,6 +43,7 @@ const SHELL = [
   'js/progress.js',
   'js/health.js',
   'js/install.js',
+  'js/ai.js',
   'js/app.js',
 ];
 

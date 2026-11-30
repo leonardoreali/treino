@@ -54,6 +54,10 @@ Depois de alterar arquivos, publique de novo (`git add -A`, `git commit -m "atua
 
 As regras ficam em `js/adapt.js`: pergunta antes do treino (bem, cansado, dor ou lesão), avaliação depois (fácil, na medida, pesado, dor) e o que muda no treino seguinte. As listas de exercícios evitados por região do corpo ficam em `js/generator.js` (`AVOID`).
 
+## Coach de IA opcional
+
+O coach usa Gemini por um Cloudflare Worker gratuito. A chave Gemini fica apenas como segredo no Worker; o app guarda só o endereço público do Worker neste aparelho. Para configurar, siga `ai-worker/README.md` e depois informe o endereço em Perfil → Ajustes. A chamada usa o nível gratuito da API e não envia automaticamente perfil, histórico, limitações ou dados de saúde. O Google pode usar prompts do nível gratuito para melhorar produtos; não envie informação pessoal ou confidencial.
+
 ## Rastreio de evolução
 
 `js/progress.js`: mede cada exercício por treino (força estimada com carga, média por série sem carga), marca recordes, detecta estagnação (3 treinos sem recorde → recuo de 10% ou ritmo lento), promove sozinho para a próxima variação (topo da faixa em 2 treinos seguidos) e trata tempo parado (7 dias: mais leve; 14 dias: 2 treinos de recondicionamento; 30 dias: exige treino novo).
