@@ -2,7 +2,7 @@
 (function () {
   const V = window.V = {}, after = V.after = {};
   const e = U.esc;
-  const ui = V.ui = { evoTab: 'historico', chartEx: null, chartTest: null, libCat: '', libQ: '', libLvl: 0, libPat: '', libReg: '', libMod: '', libSup: false, draft: null };
+  const ui = V.ui = { evoTab: 'historico', chartEx: null, chartTest: null, libCat: '', libQ: '', libLvl: 0, libPat: '', libReg: '', libMod: '', libSup: false, draft: null, videoQ: null };
 
 
   // ================= HOJE =================
@@ -492,6 +492,44 @@
   }
 
   // ================= AJUSTES =================
+  V.videoQueue = () => {
+    const q = ui.videoQ;
+    if (!q) return '<a href="#ajustes" class="muted small">← Ajustes</a><h1>Vídeos pendentes</h1><p class="muted">Inicie a revisão em Ajustes. Você confere o título e assiste ao vídeo antes de associar ao exercício.</p><a class="btn" href="#ajustes">Ir para Ajustes</a>';
+    if (q.i >= q.ids.length) return '<a href="#ajustes" class="muted small">← Ajustes</a><h1>Revisão concluída</h1><div class="hint up">Você revisou a fila atual. Os vídeos escolhidos foram salvos neste aparelho.</div><p>' + (q.saved || 0) + ' vídeo(s) associado(s). Pulei ' + (q.skipped || 0) + ' exercício(s).</p><button class="btn" data-a="video-queue-start">Revisar os restantes</button>';
+    const ex = S.ex(q.ids[q.i]);
+    const cards = (q.results || []).map(v => '<div class="card"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + e(v.id) + '"><img alt="Miniatura do vídeo" loading="lazy" src="https://i.ytimg.com/vi/' + e(v.id) + '/mqdefault.jpg"></a><p><b>' + e(v.title) + '</b><br><span class="muted small">' + e(v.ch) + '</span></p><div class="row wrap"><a class="btn ghosty" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + e(v.id) + '">Assistir e conferir</a><button class="btn" data-a="video-queue-use" data-ex="' + e(ex.id) + '" data-id="' + e(v.id) + '">Este corresponde</button></div></div>').join('');
+    return '<a href="#ajustes" class="muted small">← Ajustes</a><h1>Revisar vídeos pendentes</h1><p class="muted">' + (q.i + 1) + ' de ' + q.ids.length + ' nesta fila · ' + (q.saved || 0) + ' escolhido(s). Abra cada candidato, confira a execução e só então associe.</p>' +
+      '<div class="card"><h2>' + e(ex.name) + '</h2><p>' + e(ex.how || '') + '</p><p class="small muted">Categoria: ' + e(CATEGORIES[ex.cat] || 'Outros') + ' · nível ' + e(LEVELS[ex.level] || ex.level || 1) + '</p></div>' +
+      (q.loading ? '<p class="muted" role="status">Buscando candidatos no YouTube…</p>' : '') + (q.error ? '<p class="bad" role="alert">' + e(q.error) + '</p>' : '') +
+      (!q.loading && q.results && !q.results.length ? '<div class="hint warn">Não encontrei candidatos para esse exercício.</div>' : '') +
+      cards + (!q.loading ? '<div class="row wrap"><button class="btn ghosty" data-a="video-queue-skip">Pular este por enquanto</button><button class="btn ghosty" data-a="video-queue-retry">Buscar novamente</button></div>' : '');
+  };
+  async function loadVideoQueue() {
+    const q = ui.videoQ; if (!q || q.i >= q.ids.length || !S.cfg.ytKey) return;
+    const ex = S.ex(q.ids[q.i]); q.loading = true; q.error = ''; q.results = null; APP.render();
+    try { q.results = await U.ytSearch(U.videoQuery(ex)); }
+    catch (err) { q.results = []; q.error = 'Busca falhou: ' + err.message; }
+    q.loading = false; if ((location.hash || '').slice(1) === 'videos-pendentes') APP.render();
+  }
+  function nextVideoQueue(skipped) {
+    const q = ui.videoQ; if (!q) return;
+    if (skipped) q.skipped = (q.skipped || 0) + 1;
+    q.i++; q.results = null; q.error = ''; APP.render(); loadVideoQueue();
+  }
+  A['video-queue-start'] = () => {
+    if (!S.cfg.ytKey) return U.toast('Configure uma chave do YouTube em Ajustes primeiro.');
+    ui.videoQ = { ids: S.allExercises().filter(x => !S.videoFor(x.id)).map(x => x.id), i: 0, results: null, loading: false, saved: 0, skipped: 0 };
+    if (!ui.videoQ.ids.length) return U.toast('Todos os exercícios da biblioteca já têm vídeo.');
+    if (location.hash === '#videos-pendentes') APP.render(); else location.hash = '#videos-pendentes';
+    loadVideoQueue();
+  };
+  A['video-queue-use'] = d => {
+    const q = ui.videoQ; if (!q || q.ids[q.i] !== d.ex || !d.id) return;
+    S.state.videos[d.ex] = d.id; S.save(); q.saved = (q.saved || 0) + 1; nextVideoQueue(false);
+  };
+  A['video-queue-skip'] = () => nextVideoQueue(true);
+  A['video-queue-retry'] = () => loadVideoQueue();
+
   V.ajustes = () => '<a href="#perfil" class="muted small">← Perfil</a><h1>Ajustes</h1>' +
     (S.recovered ? '<div class="hint warn">' + e(S.recovered) + ' <button class="link" data-a="rec-ok">Ok</button></div>' : '') +
     '<div class="card"><h2>Sincronização PC ↔ celular</h2><p class="muted">Seus dados ficam num Gist <b>privado</b> da sua conta do GitHub. Faça isto uma vez em cada aparelho:</p>' +
@@ -518,6 +556,7 @@
     '<li>Vá em <b>Credenciais → Criar credenciais → Chave de API</b>.</li><li>Em <b>Restrições</b>, limite a chave à "YouTube Data API v3" e ao site <code>' + e(location.hostname || 'leonardoreali.github.io') + '</code>.</li><li>Cole a chave abaixo. O limite gratuito dá cerca de 100 buscas por dia.</li></ol></details>' +
     '<div class="row wrap"><input id="ytkey" type="password" autocomplete="off" placeholder="AIza…" value="' + e(S.cfg.ytKey || '') + '" class="grow" aria-label="Chave da API do YouTube"><button class="btn" data-a="ytkey-save">Salvar</button></div>' +
     '<p class="muted small">A chave fica só neste aparelho.</p></div>' +
+    '<div class="card"><h2>Vídeos sem correspondência</h2><p class="muted">' + S.allExercises().filter(x => !S.videoFor(x.id)).length + ' exercícios ainda precisam de vídeo. A fila busca opções pelo nome; confira cada uma antes de salvar para evitar demonstrações erradas. Cada exercício usa uma busca da cota gratuita do YouTube.</p><button class="btn" data-a="video-queue-start"' + (S.cfg.ytKey ? '' : ' disabled') + '>Revisar vídeos pendentes</button>' + (!S.cfg.ytKey ? '<p class="small muted">Configure a chave do YouTube acima para ativar as buscas.</p>' : '') + '</div>' +
     '<div class="card"><h2>Coach de IA (opcional)</h2><p class="muted">O login Google protege somente o coach; o app continua sem conta. O Worker aceita apenas uma conta autorizada e a chave Gemini fica como segredo nele.</p><details><summary class="muted small">Como configurar</summary><ol class="small"><li>Crie uma chave gratuita no <a target="_blank" rel="noopener" href="https://aistudio.google.com/app/apikey">Google AI Studio</a>.</li><li>No Google Cloud Console, crie um OAuth Client ID do tipo Web para a origem <code>https://leonardoreali.github.io</code>. Deixe em teste e adicione seu próprio e-mail como usuário de teste.</li><li>Publique a pasta <code>ai-worker</code> seguindo o <code>README</code> dela. Cadastre os segredos Gemini, Client ID e seu e-mail permitido no Worker.</li><li>Preencha o Client ID e o endereço <code>.workers.dev</code> abaixo.</li></ol><p class="small">O login Google compartilha nome, e-mail e foto com o app; o Worker usa somente o e-mail para autorizar e o identificador técnico para limitar pedidos, sem guardar esses dados. Não pedimos Gmail, Drive ou outras permissões. Nenhum perfil, histórico ou dado de saúde é enviado automaticamente à IA. No nível gratuito, o Google pode usar os prompts para melhorar produtos, então não escreva dados pessoais ou confidenciais.</p></details>' +
     '<label>Google OAuth Client ID <input id="google-client-id" type="text" autocomplete="off" placeholder="…apps.googleusercontent.com" value="' + e(S.cfg.googleClientId || '') + '" aria-label="Google OAuth Client ID"></label>' +
     '<div class="row wrap"><input id="ai-url" type="url" autocomplete="url" placeholder="https://nina-ai.seu-usuario.workers.dev" value="' + e(S.cfg.aiUrl || '') + '" class="grow" aria-label="Endereço do coach de IA"><button class="btn" data-a="ai-save">Salvar</button>' + (S.cfg.aiUrl ? '<a class="btn ghosty" href="#coach">Abrir coach</a>' : '') + '</div></div>' +

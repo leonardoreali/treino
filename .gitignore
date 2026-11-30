@@ -1,4 +1,5 @@
 .claude/
+ai-worker/.wrangler/
 *.pdf
 treino-backup-*.json
 _ficha.*

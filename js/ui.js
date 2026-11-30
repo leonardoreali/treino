@@ -219,6 +219,7 @@
     return ((await r.json()).items || []).filter(i => i.id && i.id.videoId).map(i => ({ id: i.id.videoId, title: i.snippet.title, ch: i.snippet.channelTitle }));
   };
   const vq = ex => (ex.gym || EXERCISES.includes(ex) ? ex.q : ex.name + ' exercício execução') + ' shorts';
+  U.videoQuery = vq;
   A['video-pick'] = async d => {
     const ex = S.ex(d.ex);
     try {
