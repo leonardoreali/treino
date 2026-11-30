@@ -56,7 +56,7 @@ As regras ficam em `js/adapt.js`: pergunta antes do treino (bem, cansado, dor ou
 
 ## Coach de IA opcional
 
-O coach usa Gemini por um Cloudflare Worker gratuito. A chave Gemini fica apenas como segredo no Worker; o app guarda só o endereço público do Worker neste aparelho. Para configurar, siga `ai-worker/README.md` e depois informe o endereço em Perfil → Ajustes. A chamada usa o nível gratuito da API e não envia automaticamente perfil, histórico, limitações ou dados de saúde. O Google pode usar prompts do nível gratuito para melhorar produtos; não envie informação pessoal ou confidencial.
+O coach usa Gemini por um Cloudflare Worker gratuito, protegido por login Google restrito ao e-mail do dono. O login só libera o coach; não cria contas no app. A chave Gemini fica apenas como segredo no Worker; o app guarda o endereço do Worker e o Client ID neste aparelho. Para configurar, siga `ai-worker/README.md` e informe esses valores em Perfil → Ajustes. O coach não recebe automaticamente perfil, histórico, limitações ou dados de saúde. O Google pode usar prompts do nível gratuito para melhorar produtos; não envie informação pessoal ou confidencial.
 
 ## Rastreio de evolução
 

@@ -5,12 +5,13 @@ Este Worker é o intermediário entre o app estático no GitHub Pages e o Gemini
 ## Configuração única
 
 1. Crie uma chave no [Google AI Studio](https://aistudio.google.com/app/apikey), mantendo o projeto no nível gratuito e sem habilitar faturamento pago. O Gemini pode usar pedidos do nível gratuito para melhorar produtos do Google; não envie dados pessoais, de saúde ou informações confidenciais.
-2. Crie uma conta Cloudflare gratuita. Instale Node.js e Wrangler (`npm install -g wrangler`) e autentique (`wrangler login`).
-3. Nesta pasta, cadastre a chave de forma sigilosa: `wrangler secret put GEMINI_API_KEY`. Cole a chave no prompt seguro do terminal; ela não é gravada neste repositório.
-4. Publique com `wrangler deploy`.
-5. Em Perfil → Ajustes no app, cole o endereço `https://nina-ai-coach.<seu-subdominio>.workers.dev` e salve.
+2. No Google Cloud Console, configure a tela OAuth para usuário externo em modo de teste e adicione seu próprio e-mail à lista de usuários de teste. Crie uma credencial OAuth do tipo **Aplicativo da Web** e autorize a origem `https://leonardoreali.github.io`. O login usa somente a identidade básica (`openid`, `email`, `profile`); não adicione permissões do Gmail ou Drive.
+3. Crie uma conta Cloudflare gratuita. Instale Node.js e Wrangler (`npm install -g wrangler`) e autentique (`wrangler login`).
+4. Nesta pasta, cadastre cada valor como segredo pelo terminal: `wrangler secret put GEMINI_API_KEY`, `wrangler secret put GOOGLE_CLIENT_ID` e `wrangler secret put GOOGLE_ALLOWED_EMAIL`. Cole cada valor no prompt seguro; nenhum deles vai para o repositório. O `GOOGLE_CLIENT_ID` também será inserido na configuração do app; ele é um identificador público, mas o Worker precisa dele para validar a audiência dos tokens.
+5. Publique com `wrangler deploy`.
+6. Em Perfil → Ajustes no app, informe o Client ID e cole o endereço `https://nina-ai-coach.<seu-subdominio>.workers.dev`.
 
-O Worker permite chamadas apenas da origem GitHub Pages deste app, limita cada combinação de IP e instalação a 10 pedidos por minuto e limita perguntas e respostas. O rate limit da Cloudflare é aproximado e por localização; a quota gratuita do Gemini é definida pela Google e pode variar por modelo, projeto e disponibilidade. O endpoint não usa ferramentas, pesquisa web, banco de dados ou chamadas pagas.
+O Google entrega ao fluxo de login um token com identidade básica (nome, e-mail e foto); o app mantém esse token só em memória até sair ou recarregar. O Worker valida assinatura, emissor, validade, audiência e e-mail verificado; só o e-mail definido em `GOOGLE_ALLOWED_EMAIL` pode chamar a IA. O Worker usa e-mail/identificador somente para validar e limitar pedidos: não grava token, perfil, e-mail ou prompts. A IA recebe apenas a mensagem digitada e as últimas mensagens daquela conversa em memória. O Worker limita o usuário autorizado a 10 pedidos por minuto e limita perguntas e respostas. O rate limit da Cloudflare é aproximado e por localização; a quota gratuita do Gemini é definida pela Google e pode variar por modelo, projeto e disponibilidade. O endpoint não usa ferramentas, pesquisa web, banco de dados ou chamadas pagas.
 
 ## Remover/desligar
 

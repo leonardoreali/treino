@@ -1,16 +1,62 @@
 const APP_ORIGIN = 'https://leonardoreali.github.io';
 const SYSTEM = 'Você é o coach de treino do app Nina Calisthenics. Responda em português brasileiro, de forma clara e concisa. Ajude a organizar treinos, explicar exercícios e sugerir progressões graduais. Não invente dados do usuário nem afirme que alterou o app ou a rotina. Não diagnostique lesões nem dê recomendações médicas; se houver dor, lesão ou condição de saúde, oriente a pessoa a procurar profissional qualificado. Considere apenas as informações fornecidas na conversa. Não peça nome completo, endereço, contatos ou outros dados pessoais. Suas sugestões são educativas e a pessoa decide se as aplica.';
+const GOOGLE_KEYS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+const GOOGLE_KEYS_CACHE = new Request(GOOGLE_KEYS_URL);
+let cachedKeys;
 
 function reply(body, status, origin = APP_ORIGIN) {
   return new Response(JSON.stringify(body), { status, headers: {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Nina-Client',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   } });
+}
+
+function decodePart(value) {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+function decodeJson(value) { return JSON.parse(new TextDecoder().decode(decodePart(value))); }
+async function googleKeys(forceRefresh = false) {
+  if (!forceRefresh && cachedKeys && cachedKeys.until > Date.now()) return cachedKeys.keys;
+  const cache = caches.default;
+  let response = !forceRefresh ? await cache.match(GOOGLE_KEYS_CACHE) : null;
+  if (!response) {
+    response = await fetch(GOOGLE_KEYS_URL);
+    if (!response.ok) throw new Error('Google signing keys unavailable');
+    await cache.put(GOOGLE_KEYS_CACHE, response.clone());
+  }
+  const body = await response.json();
+  const cacheControl = response.headers.get('Cache-Control') || '';
+  const maxAge = +(cacheControl.match(/max-age=(\d+)/i) || [])[1] || 300;
+  cachedKeys = { keys: body.keys || [], until: Date.now() + Math.max(60, maxAge - 30) * 1000 };
+  return cachedKeys.keys;
+}
+async function verifyGoogleToken(token, env) {
+  if (typeof token !== 'string' || token.length > 5000) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  let header, claims;
+  try { header = decodeJson(parts[0]); claims = decodeJson(parts[1]); } catch { return null; }
+  if (header.alg !== 'RS256' || !header.kid || claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) || !claims.sub || !claims.exp || claims.exp <= Math.floor(Date.now() / 1000) || claims.iat > Math.floor(Date.now() / 1000) + 60) return null;
+  let keys = await googleKeys();
+  let jwk = keys.find(k => k.kid === header.kid && k.alg === 'RS256' && k.use === 'sig');
+  if (!jwk) { keys = await googleKeys(true); jwk = keys.find(k => k.kid === header.kid && k.alg === 'RS256' && k.use === 'sig'); }
+  if (!jwk) return null;
+  try {
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const signed = new TextEncoder().encode(parts[0] + '.' + parts[1]);
+    const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decodePart(parts[2]), signed);
+    if (!valid) return null;
+  } catch { return null; }
+  const allowedEmail = String(env.GOOGLE_ALLOWED_EMAIL || '').trim().toLowerCase();
+  if (!allowedEmail || claims.email_verified !== true || String(claims.email || '').toLowerCase() !== allowedEmail) return null;
+  return claims;
 }
 
 export default {
@@ -20,21 +66,30 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
       'Access-Control-Allow-Origin': APP_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Nina-Client',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin',
     } });
     const url = new URL(request.url);
-    if (url.pathname !== '/chat' || request.method !== 'POST') return reply({ error: 'Rota não encontrada.' }, 404);
-    if (!env.GEMINI_API_KEY) return reply({ error: 'O segredo GEMINI_API_KEY ainda não foi configurado no Worker.' }, 503);
-    if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') return reply({ error: 'Formato inválido.' }, 415);
-    const clientId = (request.headers.get('X-Nina-Client') || '').slice(0, 80);
-    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const { success } = await env.AI_LIMITER.limit({ key: `${ip}:${clientId}` });
+    if (!['/chat', '/session'].includes(url.pathname) || request.method !== 'POST') return reply({ error: 'Rota não encontrada.' }, 404);
+    if (!env.GEMINI_API_KEY || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_ALLOWED_EMAIL) return reply({ error: 'O Worker ainda não está configurado.' }, 503);
+    const bearer = (request.headers.get('Authorization') || '').match(/^Bearer (.+)$/i);
+    let identity = null;
+    try { identity = bearer && await verifyGoogleToken(bearer[1], env); }
+    catch { return reply({ error: 'Não foi possível validar a sessão Google agora. Tente novamente.' }, 503); }
+    if (!identity) return reply({ error: 'Conta Google não autorizada ou sessão expirada. Entre novamente com a conta permitida.' }, 401);
+    const { success } = await env.AI_LIMITER.limit({ key: identity.sub });
     if (!success) return reply({ error: 'Limite de 10 pedidos por minuto atingido. Aguarde um pouco.' }, 429);
+    if (url.pathname === '/session') return reply({ ok: true }, 200);
+    if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') return reply({ error: 'Formato inválido.' }, 415);
+    if (+request.headers.get('Content-Length') > 20000) return reply({ error: 'Pedido muito grande.' }, 413);
 
     let data;
-    try { data = await request.json(); } catch { return reply({ error: 'Pedido JSON inválido.' }, 400); }
+    try {
+      const raw = await request.text();
+      if (raw.length > 20000) return reply({ error: 'Pedido muito grande.' }, 413);
+      data = JSON.parse(raw);
+    } catch { return reply({ error: 'Pedido JSON inválido.' }, 400); }
     const message = typeof data.message === 'string' ? data.message.trim() : '';
     if (!message || message.length > 1500) return reply({ error: 'A mensagem deve ter entre 1 e 1.500 caracteres.' }, 400);
     const history = Array.isArray(data.history) ? data.history.slice(-6).filter(m => m && ['user', 'model'].includes(m.role) && typeof m.text === 'string').map(m => ({ role: m.role, parts: [{ text: m.text.slice(0, 1500) }] })) : [];
