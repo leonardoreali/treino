@@ -22,6 +22,7 @@
 
   // ---------- som / vibração / tela ligada ----------
   let ac;
+  U.alarmVolume = () => Math.max(0, Math.min(0.25, Number.isFinite(+S.cfg.alarmVolume) ? +S.cfg.alarmVolume : 0.08));
   U.beep = (freq, ms) => {
     if (ms >= 90 && window.MUSIC) MUSIC.duck();
     if (!S.cfg.sound) return;
@@ -29,25 +30,27 @@
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();
       const o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'square'; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
-      g.gain.setValueAtTime(0.55, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + ms / 1000);
+      const start = ac.currentTime, end = start + ms / 1000;
+      o.type = 'sine'; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.001, start); g.gain.linearRampToValueAtTime(Math.min(0.08, U.alarmVolume() * 0.55), start + 0.012);
+      g.gain.setValueAtTime(Math.min(0.08, U.alarmVolume() * 0.55), Math.max(start + 0.012, end - 0.025)); g.gain.linearRampToValueAtTime(0.001, end);
       o.start(); o.stop(ac.currentTime + ms / 1000);
     } catch (e) {}
   };
   U.alarm = () => {
-    U.buzz([350, 110, 350, 110, 650]);
+    U.buzz([160, 120, 160]);
     if (!S.cfg.sound) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();
       const start = ac.currentTime;
-      [0, 0.34, 0.68, 1.18].forEach((offset, i) => {
+      [0, 0.34, 0.68].forEach((offset, i) => {
         const osc = ac.createOscillator(), gain = ac.createGain();
-        osc.type = 'square'; osc.frequency.value = i === 3 ? 1320 : 980;
-        gain.gain.setValueAtTime(0.78, start + offset);
-        gain.gain.setValueAtTime(0.78, start + offset + 0.22);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + offset + 0.3);
-        osc.connect(gain); gain.connect(ac.destination); osc.start(start + offset); osc.stop(start + offset + 0.31);
+        const at = start + offset, level = U.alarmVolume();
+        osc.type = 'sine'; osc.frequency.value = [660, 784, 660][i];
+        gain.gain.setValueAtTime(0.001, at); gain.gain.linearRampToValueAtTime(level, at + 0.025);
+        gain.gain.setValueAtTime(level, at + 0.13); gain.gain.linearRampToValueAtTime(0.001, at + 0.20);
+        osc.connect(gain); gain.connect(ac.destination); osc.start(at); osc.stop(at + 0.21);
       });
       if (window.MUSIC) MUSIC.duck();
     } catch (e) {}

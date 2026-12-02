@@ -563,7 +563,8 @@
     '<div class="card"><h2>Backup manual</h2><p class="muted">Baixe um arquivo com tudo (treinos, programas, medidas) ou restaure um backup. Antes de restaurar, o app guarda uma cópia do que está aqui.</p><div class="row wrap"><button class="btn" data-a="backup">⬇ Baixar backup</button>' +
     '<label class="btn ghosty">⬆ Restaurar backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div>' +
     (S.previous() ? '<p class="small">Cópia anterior guardada em ' + new Date(S.previous().d).toLocaleString((window.I18N && I18N.locale || 'pt-BR'), { dateStyle: 'short', timeStyle: 'short' }) + '. <button class="link" data-a="undo-restore">Voltar para ela</button></p>' : '') + '</div>' +
-    '<div class="card"><h2>Preferências</h2><label class="chk"><input type="checkbox" id="snd"' + (S.cfg.sound ? ' checked' : '') + '><span>Alarmes mais fortes e vibração dos timers</span></label><p class="muted small">O app toca uma sequência mais longa e vibra no fim do descanso. O volume de outro aplicativo de música é controlado pelo celular.</p>' +
+    '<div class="card"><h2>Preferências</h2><label class="chk"><input type="checkbox" id="snd"' + (S.cfg.sound ? ' checked' : '') + '><span>Som do timer</span></label><p class="muted small">O alarme agora usa tons suaves. Ajuste o volume e teste com o fone no nível que costuma usar. A vibração curta continua ativa; o volume da música externa é controlado pelo celular.</p>' +
+    '<label for="alarm-volume">Volume do alarme: <b id="alarm-volume-label">' + Math.round(U.alarmVolume() * 100) + '%</b><input type="range" id="alarm-volume" min="0" max="0.25" step="0.01" value="' + U.alarmVolume() + '"></label><button class="btn small ghosty" data-a="alarm-test">Testar alarme</button>' +
     '<label class="chk"><input type="checkbox" id="auto-video"' + (S.cfg.autoVideo !== false ? ' checked' : '') + '><span>Reproduzir vídeos automaticamente durante cada exercício (padrão)</span></label>' +
     '<label class="chk"><input type="checkbox" id="youtube-session"' + (S.cfg.youtubeSession !== false ? ' checked' : '') + '><span>Usar minha sessão do YouTube (pode reconhecer o Premium conectado)</span></label><p class="muted small">O YouTube decide se exibe anúncios; o app não consegue removê-los. Para tentar evitar anúncios, use uma conta Premium conectada no mesmo navegador. Desative esta opção para usar o player sem cookies.</p></div>' +
     INSTALL.card() +
@@ -574,9 +575,15 @@
     if (!S.cfg.ytKey) return U.toast('Chave removida.');
     try { await U.ytSearch('push up shorts'); U.toast('Chave funcionando!'); } catch (err) { U.toast('A chave não funcionou: ' + err.message); }
   };
+  A['alarm-test'] = () => U.alarm();
   document.addEventListener('change', ev => {
     if (ev.target.id === 'auto-video') { S.cfg.autoVideo = ev.target.checked; S.saveCfg(); if (S.current) APP.render(); }
     if (ev.target.id === 'youtube-session') { S.cfg.youtubeSession = ev.target.checked; S.saveCfg(); if (S.current) APP.render(); }
+  });
+  document.addEventListener('input', ev => {
+    if (ev.target.id !== 'alarm-volume') return;
+    S.cfg.alarmVolume = Math.max(0, Math.min(0.25, +ev.target.value)); S.saveCfg();
+    const label = U.$('#alarm-volume-label'); if (label) label.textContent = Math.round(S.cfg.alarmVolume * 100) + '%';
   });
   A['sync-off'] = () => { if (!confirm('Desligar a sincronização neste aparelho? O backup na nuvem e os outros aparelhos continuam como estão.')) return; S.disconnect(); APP.render(); U.toast('Sincronização desligada neste aparelho.'); };
   A['sync-del'] = async () => {
