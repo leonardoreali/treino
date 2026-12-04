@@ -43,6 +43,7 @@
       src = { name: 'Rotina curta de flexibilidade', blocks: [b] };
     } else src = p.sessions[si];
     const ph = type === 'flex' ? null : (p.phases || []).find(f => round >= f.from && round <= f.to);
+    if (ph && ph.sessions && ph.sessions.length && type !== 'flex') src = ph.sessions[si % ph.sessions.length] || src;
     const lastAny = S.sortedLogs()[0], gap = lastAny ? S.daysBetween(lastAny.date, S.today()) : 0;
     const blocks = [];
     src.blocks.forEach((b, bi) => {

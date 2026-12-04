@@ -233,10 +233,12 @@
   V.programa = () => {
     if (ui.draft) return editor();
     const p = S.program(), n = p.sessions.length;
-    let h = '<h1>Programa</h1><div class="card"><h2>' + e(p.name) + '</h2><div class="muted">' + p.rounds + ' voltas × ' + n + ' sessões' + (p.startDate ? ' · início em ' + U.fmtDate(p.startDate) : '') + '</div>' +
+    const currentPhase = (p.phases || []).find(f => S.round() >= f.from && S.round() <= f.to);
+    let h = '<h1>Programa</h1><div class="card"><h2>' + e(p.name) + '</h2><div class="muted">' + p.rounds + ' voltas × ' + n + ' sessões' + (currentPhase ? ' · ' + e(currentPhase.label || currentPhase.name) + ' · semanas ' + currentPhase.from + '–' + currentPhase.to : '') + (p.startDate ? ' · início em ' + U.fmtDate(p.startDate) : '') + '</div>' +
       '<div class="row wrap"><label>Estou na volta <select id="pos-r">' + Array.from({ length: p.rounds }, (_, i) => '<option' + (i + 1 === Math.min(S.round(), p.rounds) ? ' selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></label>' +
       '<label>sessão <select id="pos-s">' + p.sessions.map((s, i) => '<option value="' + i + '"' + (i === S.sessionIdx() ? ' selected' : '') + '>' + (i + 1) + ' — ' + e(s.name) + '</option>').join('') + '</select></label></div>' +
       '<p class="muted small">Ajuste aqui se a fila do app estiver diferente de onde você realmente está.</p></div>' + V.planCard();
+    if (p.phases && p.phases.length) h += p.phases.map(ph => '<details class="card"><summary><b>' + e(ph.label || ph.name) + '</b> · semanas ' + ph.from + '–' + ph.to + '</summary>' + (ph.sessions || []).map((s, si) => '<p><b>' + e(s.name || ('Sessão ' + (si + 1))) + ':</b> ' + (s.blocks || []).filter(b => b.kind === 'forca').flatMap(b => b.items || []).map(it => e(S.ex(it.ex).name) + ' ' + U.fmtRange(it)).join(' · ') + '</p>').join('') + '</details>').join('');
     h += p.sessions.map((s, si) => '<details class="card"><summary><b>Sessão ' + (si + 1) + '</b> — ' + e(s.name) + (s.duration ? ' <span class="muted small">~' + s.duration + ' min</span>' : '') + '</summary>' +
       s.blocks.map((b, bi) => '<h4>' + e(b.title) + (b.phase2 ? ' <span class="tag">fase 2</span>' : '') + '</h4>' + (b.note ? '<p class="muted small">' + e(b.note) + '</p>' : '') +
         '<ul class="plain small">' + (b.items || []).map((it, ii) => '<li>' + describe(it, p.id, si + '.' + bi + '.' + ii) + '</li>').join('') +
@@ -293,8 +295,8 @@
     if (location.hash !== '#programa') location.hash = '#programa'; else APP.render();
   };
   const PROMPT = 'Converta o treino do PDF/texto que enviei para JSON, sem nenhum texto fora do JSON, neste formato exato:\n' +
-    '{"name":"nome do programa","rounds":12,"sessions":[{"name":"nome da sessão","items":[{"name":"nome do exercício","sets":4,"min":6,"max":10,"unit":"reps","side":false,"rest":90,"note":""}]}]}\n' +
-    'Regras: uma entrada em "sessions" para cada sessão/dia de treino, na ordem; "unit" é "reps", "s" (segundos) ou "min"; "min" e "max" são a faixa de repetições (iguais se for número fixo); "side" é true quando for "cada perna/lado"; "rest" é o descanso em segundos; "rounds" é quantas vezes a sequência se repete (semanas ou voltas).';
+    '{"name":"nome do programa","rounds":12,"sessions":[{"name":"nome da sessão","items":[{"name":"nome do exercício","sets":4,"min":6,"max":10,"unit":"reps","side":false,"rest":90,"note":""}]}],"phases":[{"label":"Base","from":1,"to":4,"sessions":[{"name":"Sessão A","items":[{"name":"Flexão","sets":3,"min":8,"max":12,"unit":"reps"}]}]}]}\n' +
+    'Regras: uma entrada em "sessions" para cada sessão/dia de treino, na ordem; se houver etapas, repita o formato dentro de "phases[].sessions" e use semanas inicial/final em from/to; "unit" é "reps", "s" ou "min"; "side" indica cada lado/perna; "rounds" é a duração total.';
   A['prog-json'] = d => U.modal('<h2>' + (d && d.photo ? 'Texto lido da foto' : 'Importar por texto') + '</h2>' +
     '<p class="muted">' + (d && d.photo ? 'Corrija o que saiu errado antes de continuar. ' : '') + 'Uma linha por exercício, com séries × repetições. Linhas como "Treino A" ou "Dia 2" separam as sessões.</p>' +
     '<textarea id="pj-json" rows="11" placeholder="Treino A&#10;Supino reto 3x10-12&#10;Puxada alta 3x12&#10;Prancha 3x30s&#10;&#10;Treino B&#10;Agachamento 4x8">' + e((d && d.text) || '') + '</textarea>' +
@@ -313,7 +315,9 @@
     try {
       const txt = raw, d = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
       if (!Array.isArray(d.sessions)) throw new Error('sem "sessions"');
-      ui.draft = { name: d.name || 'Meu treino', rounds: +d.rounds || 12, flex: false, sessions: d.sessions.map(s => ({ name: s.name || 'Sessão', items: (s.items || []).map(i => Object.assign({ sets: 3, min: 10, max: 10, unit: 'reps' }, i)) })) };
+      const normalizeSessions = list => (list || []).map(s => ({ name: s.name || 'Sessão', items: (s.items || []).map(i => Object.assign({ sets: 3, min: 10, max: 10, unit: 'reps' }, i)) }));
+      const phases = Array.isArray(d.phases) ? d.phases.map(ph => Object.assign({}, ph, { sessions: normalizeSessions(ph.sessions) })) : [], phaseSessions = phases[0] && phases[0].sessions;
+      ui.draft = { name: d.name || 'Meu treino', rounds: +d.rounds || 12, flex: false, phases, activePhase: 0, sessions: normalizeSessions(phaseSessions || d.sessions) };
       U.closeModal(); APP.render();
     } catch (err) { U.toast('Não consegui ler esse JSON: ' + err.message); }
   };
@@ -328,6 +332,7 @@
       '<div class="card"><label>Mobilidade e flexibilidade no programa <select id="ed-mob">' +
         [['none', 'Não incluir'], ['warm', 'Aquecimento em cada sessão'], ['stretch', 'Alongamento leve ao fim'], ['both', 'Aquecimento e alongamento leve'], ['flex', 'Aquecimento e flexibilidade progressiva']].map(([v, n]) => '<option value="' + v + '"' + ((d.mobilityMode || (d.flex ? 'both' : 'none')) === v ? ' selected' : '') + '>' + n + '</option>').join('') +
         '</select></label><p class="muted small">Os blocos são escolhidos para as articulações usadas em cada sessão e ficam salvos no programa; não perguntarei de novo ao iniciar o treino.</p></div></div>' +
+      (d.phases && d.phases.length ? '<div class="card hl"><h2>Etapas detectadas</h2><p class="muted small">Cada etapa tem sessões próprias. Selecione uma etapa para revisar e editar os exercícios antes de salvar.</p><label>Etapa a editar <select id="ed-phase">' + d.phases.map((ph, i) => '<option value="' + i + '"' + (i === (d.activePhase || 0) ? ' selected' : '') + '>' + e(ph.label || ph.name) + ' · semanas ' + ph.from + '–' + ph.to + '</option>').join('') + '</select></label></div>' : '') +
       ((d.logs && d.logs.length) || (d.tests && d.tests.length) || d.sameAs ? '<div class="card hl"><h2>Seus dados no PDF</h2>' +
         '<ul class="plain small">' + (d.startDate ? '<li>Início do programa: <b>' + U.fmtDate(d.startDate) + '</b></li>' : '') +
         (d.tests || []).map(t => '<li>Teste — ' + e(t.name) + ': <b>' + (t.baseline != null ? t.baseline + U.unit(t.unit) : 'a medir') + '</b>' + (t.goal ? ' → meta ' + e(t.goal) : '') + '</li>').join('') +
@@ -369,6 +374,15 @@
       items: [...sEl.querySelectorAll('.ed-item')].map(r => { const min = +U.$('.i-min', r).value || 0; return { name: U.$('.i-name', r).value.trim(), sets: Math.max(1, +U.$('.i-sets', r).value || 1), min, max: Math.max(min, +U.$('.i-max', r).value || 0),
         unit: U.$('.i-unit', r).value, side: U.$('.i-side', r).checked, note: r.dataset.note || undefined, rest: +r.dataset.rest || undefined, skill: r.dataset.skill || undefined }; }) }));
   }
+  document.addEventListener('change', ev => {
+    const t = ev.target, d = ui.draft;
+    if (t.id !== 'ed-phase' || !d || !d.phases) return;
+    readDraft();
+    d.phases[d.activePhase].sessions = d.sessions;
+    d.activePhase = +t.value;
+    d.sessions = JSON.parse(JSON.stringify(d.phases[d.activePhase].sessions || []));
+    APP.render();
+  });
   const hasWork = s => s.items.some(i => i.name) || s.cardio || s.interval;
   function extraBlocks(s) {
     const c = s.cardio ? [{ title: 'Cardio contínuo', kind: 'cardio', min: s.cardio.min, max: s.cardio.max, ex: 'caminhada', note: 'Ritmo em que dá para falar frases curtas.' }] : [];
@@ -424,6 +438,7 @@
   A['ed-save'] = () => {
     readDraft();
     const d = ui.draft, id = d.id || 'p-' + S.uid();
+    if (d.phases && d.phases[d.activePhase]) d.phases[d.activePhase].sessions = d.sessions;
     if (d.sameAs && d.onlyData) {
       const n = applyData(d, d.sameAs);
       S.state.activeProgram = d.sameAs; ui.draft = null; S.save(); location.hash = '#hoje';
@@ -465,6 +480,15 @@
       if (!prog.sessions.length) return U.toast('Adicione pelo menos um exercício.');
       S.state.pos[id] = 0;
     }
+    if (d.phases && d.phases.length && !d.keep) {
+      prog.phases = d.phases.map((ph, pi) => ({ from: Math.max(1, +ph.from || 1), to: Math.max(+ph.from || 1, +ph.to || d.rounds), label: ph.label || ph.name || ('Fase ' + (pi + 1)),
+        sessions: (ph.sessions || []).filter(hasWork).map((s, si) => { const x = extraBlocks(s), items = toItems(s), mob = mobilityBlocks(items, pi * 10 + si);
+          return { name: s.name, blocks: mob.filter(b => /aquec|mobilidade ativa/i.test(b.title)).concat(x.c, items.length ? [{ title: s.name, kind: 'forca', items }] : [], x.i, mob.filter(b => !/aquec|mobilidade ativa/i.test(b.title))) }; }) }));
+      if (prog.phases.some(ph => !ph.sessions.length)) return U.toast('Uma das etapas não tem exercícios reconhecidos. Revise o PDF antes de salvar.');
+      prog.rounds = Math.max(prog.rounds, ...prog.phases.map(ph => ph.to));
+      prog.sessions = prog.phases[0].sessions;
+    }
+    if (d.keep && prog.phases && prog.phases.length) prog.phases[0].sessions = prog.sessions;
     if (d.alunoId) prog.alunoId = d.alunoId;
     S.state.programs[id] = prog;
     if (prog.alunoId) { ui.draft = null; S.save(); location.hash = '#aluno'; U.toast('Treino salvo na ficha do aluno.'); return newEx(created); }
@@ -550,7 +574,7 @@
     S.allEquip().map(q => '<label class="chk"><input type="checkbox" data-equip="' + e(q.id) + '"' + (S.owned().includes(q.id) ? ' checked' : '') + '><span class="grow">' + e(q.name) + '</span>' +
       (q.id.startsWith('q-') ? '<button class="link danger" data-a="equip-del" data-id="' + e(q.id) + '">remover</button>' : '') + '</label>').join('') +
     '<div class="row"><input id="equip-new" class="grow" placeholder="Novo equipamento (ex.: halteres 10 kg)" aria-label="Novo equipamento"><button class="btn small" data-a="equip-add">Adicionar</button></div></div>' +
-    '<div class="card"><h2>Música</h2><p class="muted">Toque no botão 🎵 (canto da tela) para colar o link de uma playlist do YouTube, YouTube Music ou Spotify. Com YouTube, o volume abaixa sozinho quando um timer apita.</p></div>' +
+    '<div class="card"><h2>Música</h2><p class="muted">Toque no botão 🎵 (canto da tela) para colar o link de uma playlist do YouTube, YouTube Music ou Spotify. O app abaixa o volume dos vídeos incorporados nos avisos do timer; não controla anúncios nem o áudio de outros aplicativos.</p></div>' +
     '<div class="card"><h2>Vídeos automáticos (opcional)</h2><p class="muted">Com uma chave gratuita da API do YouTube, o app escolhe sozinho o vídeo dos exercícios novos e mostra opções no botão "Escolher vídeo". Sem chave, tudo continua funcionando: você busca e cola o link.</p>' +
     '<details><summary class="muted small">Como criar a chave (grátis, sem cartão)</summary><ol class="small"><li>Entre em <a target="_blank" rel="noopener" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">console.cloud.google.com → YouTube Data API v3</a> com sua conta Google, crie um projeto e toque em <b>Ativar</b>.</li>' +
     '<li>Vá em <b>Credenciais → Criar credenciais → Chave de API</b>.</li><li>Em <b>Restrições</b>, limite a chave à "YouTube Data API v3" e ao site <code>' + e(location.hostname || 'leonardoreali.github.io') + '</code>.</li><li>Cole a chave abaixo. O limite gratuito dá cerca de 100 buscas por dia.</li></ol></details>' +

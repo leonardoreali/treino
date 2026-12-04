@@ -102,15 +102,25 @@
     const profile = Object.assign({}, S.state.profile || {});
     profile.divisao = U.$('#cycle-split').value; profile.muaythai = U.$('#cycle-muay').value === 'sim';
     S.state.profile = Object.assign({}, S.state.profile || {}, { divisao: profile.divisao, muaythai: profile.muaythai }); S.save();
+    const cycleLogs = S.state.logs.filter(l => l.programId === S.program().id && l.type === 'session');
+    const expected = Math.max(1, (S.program().rounds || 1) * S.program().sessions.length);
+    const completion = Math.min(1, cycleLogs.reduce((sum, l) => sum + (Number(l.pct) || 0) / 100, 0) / expected);
+    const recent = cycleLogs.slice(-6), rated = recent.filter(l => l.rpe);
+    const meanRpe = rated.length ? rated.reduce((a, l) => a + l.rpe, 0) / rated.length : 0;
+    const recentPain = S.state.logs.some(l => l.programId === S.program().id && S.daysBetween(l.date, S.today()) <= 14 && (l.pain || []).length);
+    const hasPain = recentPain || !!(window.HEALTH && HEALTH.active && HEALTH.active().length);
+    const canProgress = completion >= 0.75 && (!meanRpe || meanRpe <= 7) && !hasPain;
     const best = ids => Math.max(0, ...ids.flatMap(id => S.logsFor(id).flatMap(h => h.item.sets.map(Number))));
     const pushBest = best(['flexao', 'flexao-inclinada', 'flexao-joelhos']), pullBest = best(['barra-pronada', 'chin-up']);
     if (pushBest) profile.flexoes = Math.max(+profile.flexoes || 0, pushBest);
     if (pullBest) profile.barras = Math.max(+profile.barras || 0, pullBest);
-    profile.nivel = Math.min(3, Math.max(1, +profile.nivel || 1) + 1);
+    profile.nivel = Math.min(3, Math.max(1, +profile.nivel || 1) + (canProgress ? 1 : 0));
     const prog = GEN.generate(profile);
     prog.name = (profile.nome ? profile.nome.split(' ')[0] + ' — ' : '') + 'Próximo ciclo';
     prog.notes = prog.notes || [];
-    if (prog.notes[0]) prog.notes[0].text += ' Rotina recalculada após o fim do programa, usando o histórico e um nível de desafio acima do ciclo concluído.';
+    if (prog.notes[0]) prog.notes[0].text += canProgress
+      ? ' Próximo ciclo: a frequência e o esforço registrados indicam que um passo de dificuldade é adequado.'
+      : ' Próximo ciclo: mantive o nível atual para consolidar. A conclusão registrada foi ' + Math.round(completion * 100) + '% e a recuperação/esforço atual não justificou aumentar a dificuldade.';
     PE.preview = { prog, alunoId: null }; U.closeModal(); location.hash = '#previa';
   };
 

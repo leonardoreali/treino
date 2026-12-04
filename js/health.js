@@ -10,6 +10,7 @@
   H.rulesNote = () => 'Regras v' + H.RULES_INFO.versao + ' (' + H.RULES_INFO.data + '). ' + H.RULES_INFO.revisao;
   const conds = () => S.state.conditions || (S.state.conditions = []);
   const active = () => conds().filter(c => !c.resolved);
+  H.active = active;
   const alunos = () => S.state.alunos || [];
   const ownerOf = id => alunos().find(a => (a.conditions || []).some(c => c.id === id)) || null;
   // Acha a condição (do usuário ou de um aluno) e marca o dono como alterado, para sincronizar.
@@ -117,7 +118,11 @@
     r.flags.forEach(f => add(ids(FLAG_EX[f]), FLAG_TEXT[f]));
     if (r.flags.has('noHang')) S.allExercises().forEach(x => { if (S.needs(x.id).includes('barra')) add([x.id], FLAG_TEXT.noHang); });
     // sem as mãos: também nada que precise segurar peso (halter, barra, polia, paralelas)
-    if (r.flags.has('noHands')) S.allExercises().forEach(x => { if (S.needs(x.id).some(q => ['halteres', 'barra-livre', 'polia', 'paralelas', 'argolas', 'corda-remada', 'corda-pular'].includes(q))) add([x.id], 'precisa segurar peso com as mãos'); });
+    if (r.flags.has('noHands')) S.allExercises().forEach(x => {
+      const joints = x.joints || (window.jointsOf ? jointsOf(x) : []);
+      const handLoaded = S.needs(x.id).some(q => ['halteres', 'barra-livre', 'polia', 'paralelas', 'argolas', 'corda-remada', 'corda-pular'].includes(q)) || joints.some(j => ['punho', 'cotovelo'].includes(j));
+      if (handLoaded) add([x.id], 'exige apoio ou esforço das mãos/punhos');
+    });
     r.tips = [...new Set(r.tips)];
     return r;
   };

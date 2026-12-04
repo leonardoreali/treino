@@ -5,6 +5,7 @@
   const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   const SETS = /(\d+)\s*[×xX]\s*(\d+)(?:\s*[–\-—]\s*(\d+))?\s*(min\b|s\b|seg\b)?/;
   const HEAD = /^(?:treino\s+([a-z0-9]+)\b|sess[aã]o\s+(\d+)\s*[—–\-:]|dia\s+(\d+)\b)/i;
+  const PHASE = /^(?:fase|etapa|bloco)\s+(\d+)\b/i;
 
   function load() {
     if (window.pdfjsLib) return Promise.resolve();
@@ -63,9 +64,10 @@
     const full = all.map(l => l.text).join('\n');
     const rm = full.match(/(\d+)\s+(?:voltas|semanas|ciclos)/i);
 
-    const sessions = [];
+    const sessions = [], phases = [];
     let cur = null;
-    const flush = () => { if (cur && (cur.items.length || cur.cardio || cur.interval)) sessions.push(cur); cur = null; };
+    let currentPhase = null;
+    const flush = () => { if (cur && (cur.items.length || cur.cardio || cur.interval)) (currentPhase ? currentPhase.sessions : sessions).push(cur); cur = null; };
     // cardio contínuo ("30–40 min") e intervalado ("30 s ..., 30 s de pausa. Repita 10 vezes")
     const cardioInterval = blk => {
       const txt = blk.map(b => b.text).join(' ');
@@ -81,7 +83,15 @@
     };
     let i = 0;
     while (i < all.length) {
-      const l = all[i], hm = l.cells.length <= 2 && l.text.match(HEAD);
+      const l = all[i], pm = l.cells.length <= 3 && l.text.match(PHASE);
+      if (pm && !SETS.test(l.text)) {
+        flush();
+        const weekRange = l.text.match(/semanas?\s+(\d+)\s*(?:a|–|—|\-)\s*(\d+)/i);
+        const weeks = l.text.match(/(\d+)\s*(?:semanas?|voltas|ciclos)/i);
+        currentPhase = { name: clean(l.text), order: +pm[1], weeks: weeks ? +weeks[1] : 0, from: weekRange ? +weekRange[1] : 0, to: weekRange ? +weekRange[2] : 0, sessions: [] };
+        phases.push(currentPhase); i++; continue;
+      }
+      const hm = l.cells.length <= 2 && l.text.match(HEAD);
       if (hm && !SETS.test(l.text)) {
         flush();
         const num = l.text.match(/sess[aã]o\s+(\d+)/i);
@@ -91,7 +101,7 @@
       if (!cur || isSection(l)) { flush(); i++; continue; }
       // bloco contínuo até o próximo título
       const blk = [];
-      while (i < all.length && !isSection(all[i]) && !(all[i].cells.length <= 2 && HEAD.test(all[i].text) && !SETS.test(all[i].text))) blk.push(all[i++]);
+      while (i < all.length && !isSection(all[i]) && !(all[i].cells.length <= 3 && PHASE.test(all[i].text) && !SETS.test(all[i].text)) && !(all[i].cells.length <= 2 && HEAD.test(all[i].text) && !SETS.test(all[i].text))) blk.push(all[i++]);
       cardioInterval(blk);
       // 1) tabelas: célula só com "4 × 6–10" → nome = textos da 1ª coluna mais próximos na vertical
       const setCells = [], nameCells = [];
@@ -130,15 +140,27 @@
       }
     }
     flush();
-    sessions.sort((a, b) => a.order - b.order);
-    // junta títulos repetidos da mesma sessão e tira duplicados
-    const out = [];
-    for (const s of sessions) {
-      const prev = out.find(o => o.order === s.order && s.order !== 999);
-      if (prev) prev.items.push(...s.items); else out.push(s);
-    }
-    out.forEach(s => { s.items = s.items.filter((it, n, arr) => it.name && arr.findIndex(o => o.name === it.name && o.sets === it.sets && o.min === it.min) === n).map(it => { delete it._y; return it; }); delete s.order; });
-    return Object.assign({ name: clean(title) || 'Meu treino', rounds: rm ? +rm[1] : 12, flex: true, sessions: out, useData: true }, extras(all, full, isSection));
+    const normalize = list => {
+      list.sort((a, b) => a.order - b.order);
+      const merged = [];
+      for (const s of list) { const prev = merged.find(o => o.order === s.order && s.order !== 999); if (prev) prev.items.push(...s.items); else merged.push(s); }
+      merged.forEach(s => { s.items = s.items.filter((it, n, arr) => it.name && arr.findIndex(o => o.name === it.name && o.sets === it.sets && o.min === it.min) === n).map(it => { delete it._y; return it; }); delete s.order; });
+      return merged;
+    };
+    let out, rounds = rm ? +rm[1] : 12;
+    if (phases.length) {
+      let week = 1;
+      phases.forEach(ph => {
+        ph.sessions = normalize(ph.sessions);
+        if (!ph.from) ph.from = week;
+        if (!ph.to) ph.to = ph.from + Math.max(1, ph.weeks || (rm ? Math.floor(rm[1] / phases.length) : 4)) - 1;
+        ph.weeks = ph.to - ph.from + 1; week = ph.to + 1;
+        delete ph.order;
+      });
+      rounds = Math.max(rounds, ...phases.map(ph => ph.to));
+      out = phases[0].sessions;
+    } else out = normalize(sessions);
+    return Object.assign({ name: clean(title) || 'Meu treino', rounds, flex: true, sessions: out, phases: phases.length ? phases : undefined, useData: true }, extras(all, full, isSection));
   };
 
   // Texto solto (foto lida por OCR ou texto colado): uma linha por exercício, ex. "Supino reto 3x10-12".
@@ -227,7 +249,8 @@
         if (items.length) logs.push({ date: a.date, tag: a.tag, items });
       }
     }
-    const dl = full.replace(/\n/g, ' ').match(/voltas\s+((?:\d+\s*(?:,|e)?\s*)+)(?:s[aã]o\s+leves|com\s+metade)/i);
-    return { startDate: sd ? sd[3] + '-' + p2(sd[2]) + '-' + p2(sd[1]) : null, tests, logs, deload: dl ? dl[1].match(/\d+/g).map(Number) : [] };
+    const dl = [...full.matchAll(/(?:semana|volta|ciclo)\s*(\d+)\s*[:\-–]?\s*(?:é\s+)?(?:leve|deload|descarga)|(?:deload|descarga|semana leve)\s*(?:na\s*)?(?:semana|volta)?\s*(\d+)/gi)];
+    const deload = [...new Set(dl.flatMap(m => [m[1], m[2]].filter(Boolean).map(Number)))];
+    return { startDate: sd ? sd[3] + '-' + p2(sd[2]) + '-' + p2(sd[1]) : null, tests, logs, deload };
   }
 })();

@@ -14,6 +14,11 @@
 
   // ---------- medidas ----------
   const weighted = item => !!(item.kg && item.kg.some(Number));
+  const safePromotion = id => {
+    const x = S.ex(id), r = window.HEALTH && HEALTH.rules ? HEALTH.rules() : null;
+    if (!x || x.sup || S.missing(id).length) return false;
+    return !r || (!r.avoid.has(id) && !r.removeCats.has(x.cat) && !(r.caps[x.cat] && x.level > r.caps[x.cat]) && !r.clearance.length);
+  };
   // Força estimada (fórmula de Epley) para carga; média por série para peso do corpo e tempo.
   P.score = item => {
     if (item.unit === 'min') return item.sets.reduce((a, b) => a + b, 0);
@@ -157,10 +162,10 @@
       const prevSame = before[before.length - 1];
       if (slot.skill) {
         const sk = S.skill(slot.skill), cur = S.skillStep(slot.skill), step = sk && sk.steps[cur];
-        if (step && step.ex === ex && cur < sk.steps.length - 1 && S.critProgress(step) >= 2 && !(S.state.swaps[pid] || {})[slot.key]) {
+        if (step && step.ex === ex && cur < sk.steps.length - 1 && S.critProgress(step) >= 2 && safePromotion(sk.steps[cur + 1].ex) && !(S.state.swaps[pid] || {})[slot.key]) {
           S.state.skills[slot.skill] = cur + 1; promos.push({ kind: 'skill', skill: slot.skill, prev: cur, from: ex, to: sk.steps[cur + 1].ex });
         }
-      } else if (top(item) && prevSame && top(prevSame.item) && NEXT_VARIATION[ex] && !S.ex(NEXT_VARIATION[ex]).sup && !S.missing(NEXT_VARIATION[ex]).length && !slots.some(s2 => s2.ex === NEXT_VARIATION[ex])) {
+      } else if (top(item) && prevSame && top(prevSame.item) && NEXT_VARIATION[ex] && safePromotion(NEXT_VARIATION[ex]) && !slots.some(s2 => s2.ex === NEXT_VARIATION[ex])) {
         const sw = S.state.swaps[pid] = S.state.swaps[pid] || {}, old = sw[slot.key];
         sw[slot.key] = NEXT_VARIATION[ex]; promos.push({ kind: 'swap', pid, key: slot.key, prev: old, from: ex, to: NEXT_VARIATION[ex] });
       }

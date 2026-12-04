@@ -86,7 +86,7 @@
     c.blocks = c.blocks.filter(b => b.kind !== 'forca' || b.items.length);
     if (areas.length) notes.unshift('Dor em <b>' + e(names(areas)) + '</b>: troquei ou marquei os exercícios que costumam forçar a região.');
     if (today.injury) notes.unshift('<b>Lesão, fratura ou cirurgia recente:</b> só treine a região afetada com liberação do médico ou fisioterapeuta. Na dúvida, não faça.');
-    c.adaptNotes = notes; c.pre = { tired: today.tired, pain: today.pain, injury: today.injury };
+    c.adaptNotes = notes; c.pre = { tired: today.tired, pain: today.pain, injury: today.injury, painChecked: !!today.painChecked };
     today = { tired: false, pain: [], injury: false };
     S.saveCurrent();
   };
@@ -101,24 +101,30 @@
     if (S.current || d.type !== 'session') return start0(d);
     pending = { type: d.type, si: d.si }; selectedEnergy = null;
     const rp = recentPain();
-    U.modal('<h2>Antes de começar</h2><p class="muted">Primeiro, escolha sua energia. Depois, informe se há dor ou lesão — sentir-se bem não significa que o joelho ou outra região já esteja recuperado.</p>' +
+    const checkPain = !S.state.painCheckAt || S.daysBetween(S.state.painCheckAt, S.today()) >= 7;
+    const activeHealth = window.HEALTH && HEALTH.active ? HEALTH.active() : [];
+    U.modal('<h2>Antes de começar</h2><p class="muted">Escolha sua energia. Sentir-se bem não significa que uma lesão já esteja recuperada.</p>' +
       '<div class="chips" id="pre-energy"><button data-a="pre-energy" data-v="ok">💪 Energia boa</button><button data-a="pre-energy" data-v="tired">😴 Cansado ou dormi mal</button></div>' +
-      '<div class="card"><b>Como está seu corpo hoje?</b><p class="muted small">Marque qualquer dor ou lesão atual, mesmo que sua energia esteja boa.</p><div class="chips" id="pre-pain" style="flex-wrap:wrap">' +
+      (checkPain ? '<div class="card"><b>Revisão semanal do corpo</b><p class="muted small">Marque qualquer dor nova ou que ainda esteja presente.</p><div class="chips" id="pre-pain" style="flex-wrap:wrap">' +
       Object.entries(AREAS).map(a => '<button data-a="chip-toggle" data-v="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
       (rp.length ? '<p class="muted small">Dor registrada nos últimos 7 dias (' + e(names(rp)) + ') já está sendo considerada. Marque acima só o que estiver doendo hoje.</p>' : '') +
       '<label class="chk"><input type="checkbox" id="pre-inj"><span>É fratura, cirurgia recente ou lesão em tratamento</span></label>' +
-      '<label class="chk"><input type="checkbox" id="pre-none"><span>Estou sem dor hoje</span></label><button class="btn block" data-a="pre-go">Continuar para o treino</button></div>' +
+      '<label class="chk"><input type="checkbox" id="pre-none"><span>Não tenho dor nova ou persistente</span></label></div>' : '<p class="muted small">Você já fez a revisão de dor nesta semana. Se surgiu algo novo, registre em <a href="#saude">Saúde</a> antes de continuar. ' + (activeHealth.length ? 'Há ' + activeHealth.length + ' condição(ões) ativa(s) sendo considerada(s).' : '') + '</p>') +
+      '<button class="btn block" data-a="pre-go">Continuar para o treino</button>' +
       '<p class="muted small">Dor forte, inchaço, formigamento ou dor no peito: não treine e procure atendimento.</p>');
+    pending.checkPain = checkPain;
   };
   A['pre-energy'] = (d, el) => { selectedEnergy = d.v; el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); };
   A['chip-toggle'] = (d, el) => el.classList.toggle('on');
   A['pre-go'] = () => {
     if (!selectedEnergy) return U.toast('Escolha como está sua energia hoje.');
-    const pain = [...document.querySelectorAll('#pre-pain .on')].map(b => b.dataset.v), none = U.$('#pre-none').checked;
-    if (pain.length && none) return U.toast('Marque as regiões com dor ou confirme que está sem dor.');
-    if (!pain.length && !none) return U.toast('Informe se está sem dor ou marque a região que incomoda.');
-    if (U.$('#pre-inj').checked && !pain.length) return U.toast('Marque a região afetada pela lesão.');
-    today = { tired: selectedEnergy === 'tired', pain, injury: U.$('#pre-inj').checked };
+    const pain = pending && pending.checkPain ? [...document.querySelectorAll('#pre-pain .on')].map(b => b.dataset.v) : [];
+    const none = U.$('#pre-none');
+    if (pending && pending.checkPain && pain.length && none.checked) return U.toast('Marque as regiões com dor ou confirme que não há dor.');
+    if (pending && pending.checkPain && !pain.length && !none.checked) return U.toast('Informe se há dor ou confirme que não há dor.');
+    if (pending && pending.checkPain && U.$('#pre-inj').checked && !pain.length) return U.toast('Marque a região afetada pela lesão.');
+    if (pending && pending.checkPain) { S.state.painCheckAt = S.today(); S.save(); }
+    today = { tired: selectedEnergy === 'tired', pain, injury: !!(U.$('#pre-inj') && U.$('#pre-inj').checked), painChecked: !!(pending && pending.checkPain) };
     U.closeModal(); start0(pending || { type: 'session' });
   };
 
@@ -130,8 +136,8 @@
     const pre = (S.current.pre && S.current.pre.pain) || [];
     btn.insertAdjacentHTML('beforebegin', '<p style="margin-top:14px"><b>O que você achou do treino?</b></p><div class="chips" id="fb-feel" style="flex-wrap:wrap">' +
       [['facil', '😌 Fácil demais'], ['ok', '💪 Na medida'], ['pesado', '🥵 Pesado demais']].map(o => '<button data-a="fb-feel" data-v="' + o[0] + '" class="' + (o[0] === 'ok' ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>' +
-      '<p><b>Sentiu dor em algum lugar?</b> <span class="muted small">Dor de verdade, não o cansaço normal do músculo.</span></p><div class="chips" id="fb-pain" style="flex-wrap:wrap">' +
-      Object.entries(AREAS).map(a => '<button data-a="chip-toggle" data-v="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>');
+      (S.current.pre && S.current.pre.painChecked ? '<p><b>Sentiu dor durante o treino?</b> <span class="muted small">Dor de verdade, não o cansaço normal do músculo.</span></p><div class="chips" id="fb-pain" style="flex-wrap:wrap">' +
+      Object.entries(AREAS).map(a => '<button data-a="chip-toggle" data-v="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' : '<p class="muted small">A revisão de dor é semanal. Se apareceu uma dor nova durante o treino, registre em <a href="#saude">Saúde</a>.</p>'));
   };
   A['fb-feel'] = (d, el) => el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el));
   const save0 = A['w-save'];

@@ -79,7 +79,8 @@
       return (alt && pref[1] ? pref[1] : c[0])[0];
     };
     const VOL = { forca: [4, 5, 8, 4, 6, 150], hipertrofia: [lvl > 1 ? 4 : 3, 8, 12, 8, 12, 90], emagrecer: [3, 10, 15, 10, 15, 60], saude: [lvl > 1 ? 3 : 2, 10, 15, 10, 15, 75], habilidades: [lvl > 1 ? 4 : 3, 6, 10, 6, 10, 120] }[careful && goal === 'forca' ? 'saude' : goal];
-    const maxEx = Math.max(3, (time <= 30 ? 4 : time <= 45 ? 6 : 7) - (p.muaythai ? 1 : 0));
+    const includesMuayThai = !!p.muaythai && sessionIndex < Math.min(2, days);
+    const maxEx = Math.max(3, (time <= 30 ? 4 : time <= 45 ? 6 : 7) - (includesMuayThai ? 1 : 0));
     const item = (ex, n, pat) => {
       const core = /^core/.test(pat), acc = core || (goal === 'forca' && /^(tri|bi|delt|rear|calf|legIso)/.test(pat));
       const w = S.ex(ex).w, sets = Math.min(careful ? 3 : 5, Math.max(2, VOL[0] - (n >= 2 ? 1 : 0) + (n >= 2 && VOL[0] <= 2 ? 1 : 0)));
@@ -164,7 +165,7 @@
       }
       const regs = MOB.demand(skills.concat(items)); seedN++;
       const blocks = [aquec(regs), { title: name, kind: 'forca', items: skills.concat(items) }];
-      if (p.muaythai) { const mt = muayThai(sessionIndex || 0); if (mt.items.length) blocks.push(mt); }
+      if (includesMuayThai) { const mt = muayThai(sessionIndex || 0); if (mt.items.length) blocks.push(mt); }
       if ((goal === 'emagrecer' || goal === 'saude') && time >= 45 && days <= 3) blocks.push(goal === 'emagrecer' ? hiit() : cardio(false));
       blocks.push(flex(regs)); fit(blocks);
       return { name: name + (alt ? ' (variação)' : ''), duration: totalMin(blocks), blocks };
