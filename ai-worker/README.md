@@ -1,6 +1,6 @@
 # Coach de IA gratuito
 
-Este Worker é o intermediário entre o app estático no GitHub Pages e o Gemini. A chave Gemini só existe como segredo da Cloudflare; ela não vai para o JavaScript do app, o navegador ou o Git.
+Este Worker é o intermediário entre o app estático no GitHub Pages e o Gemini. A chave Gemini só existe como segredo da Cloudflare; ela não vai para o JavaScript do app, o navegador ou o Git. Além do `/chat`, o endpoint `/generate` recebe um resumo de perfil, exercícios disponíveis e até 16 treinos recentes somente quando a pessoa autoriza no app. O Worker não grava esse conteúdo e valida que a resposta use IDs de exercícios do catálogo permitido.
 
 ## Configuração única
 
@@ -11,7 +11,7 @@ Este Worker é o intermediário entre o app estático no GitHub Pages e o Gemini
 5. Publique com `wrangler deploy`.
 6. Em Perfil → Ajustes no app, informe o Client ID e cole o endereço `https://nina-ai-coach.<seu-subdominio>.workers.dev`.
 
-O Google entrega ao fluxo de login um token com identidade básica (nome, e-mail e foto); o app mantém esse token só em memória até sair ou recarregar. O Worker valida assinatura, emissor, validade, audiência e e-mail verificado; só o e-mail definido em `GOOGLE_ALLOWED_EMAIL` pode chamar a IA. O Worker usa e-mail/identificador somente para validar e limitar pedidos: não grava token, perfil, e-mail ou prompts. A IA recebe apenas a mensagem digitada e as últimas mensagens daquela conversa em memória. O Worker limita o usuário autorizado a 10 pedidos por minuto e limita perguntas e respostas. O rate limit da Cloudflare é aproximado e por localização; a quota gratuita do Gemini é definida pela Google e pode variar por modelo, projeto e disponibilidade. O endpoint não usa ferramentas, pesquisa web, banco de dados ou chamadas pagas.
+O Google entrega ao fluxo de login um token com identidade básica (nome, e-mail e foto); o app mantém esse token só em memória até sair ou recarregar. O Worker valida assinatura, emissor, validade, audiência e e-mail verificado; só o e-mail definido em `GOOGLE_ALLOWED_EMAIL` pode chamar a IA. O Worker usa e-mail/identificador somente para validar e limitar pedidos: não grava token, perfil, e-mail ou prompts. O coach recebe apenas a mensagem digitada e as últimas mensagens daquela conversa em memória. O gerador recebe, após autorização a cada uso, somente objetivo, nível, frequência, equipamento, até 16 treinos sem nome, notas, dor ou condições, e os exercícios disponíveis. O Worker limita o usuário autorizado a 10 pedidos por minuto. O rate limit da Cloudflare é aproximado e por localização; a quota gratuita do Gemini é definida pela Google e pode variar por modelo, projeto e disponibilidade. O endpoint não usa ferramentas, pesquisa web, banco de dados ou chamadas pagas.
 
 ## Remover/desligar
 
