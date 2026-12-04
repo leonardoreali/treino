@@ -1,4 +1,5 @@
 /* Gerado por tools/buscar-videos.js — vídeo (que ensina) de cada exercício no YouTube. */
+window.VIDEO_WIDE = window.VIDEO_WIDE || {};
 window.VIDEOS = {
  "flexao-inclinada": "49jfZ_z7-us",
  "flexao-joelhos": "1nAsgpufzhc",

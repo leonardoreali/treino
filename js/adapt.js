@@ -48,6 +48,7 @@
   W.build = (type, forced) => {
     build0(type, forced);
     const c = S.current; if (!c || type !== 'session') { today = { tired: false, pain: [], injury: false }; return; }
+    const p = S.program();
     const notes = [], adj = sessAdj(c.programId, c.sessionIdx), areas = [...new Set(today.pain.concat(recentPain()))], avoid = avoidSet(areas);
     const mobilityMode = p.mobilityMode || (p.mobilityOptIn === true || (Array.isArray(p.mobilityOptIn) && p.mobilityOptIn.length) ? 'both' : 'none');
     c.blocks = c.blocks.filter(b => {
